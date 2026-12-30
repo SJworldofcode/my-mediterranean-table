@@ -104,9 +104,26 @@ export function rerollMeal(meal, ctx) {
 export function emptyWeek() {
   const week = {};
   for (const d of DAYS) {
-    week[d] = { breakfast: null, lunch: null, dinner: null, locked: { breakfast: false, lunch: false, dinner: false } };
+    week[d] = {
+      breakfast: null, lunch: null, dinner: null,
+      locked: { breakfast: false, lunch: false, dinner: false },
+      // Lunch and dinner can be bowls or breakfast-style bowls. Breakfast is always breakfast-style.
+      mode: { lunch: "bowl", dinner: "bowl" },
+    };
   }
   return week;
+}
+
+// Kind of meal a slot produces: "breakfast" (breakfast-style) or "bowl".
+export function slotKind(week, day, slot) {
+  if (slot === "breakfast") return "breakfast";
+  return week[day]?.mode?.[slot] || kindForSlot(slot);
+}
+
+// Pool for one slot. ctx.poolFor(kind, slot) lets the caller pick foods by meal and slot;
+// otherwise ctx.pool is used for every slot.
+function poolForSlot(ctx, kind, slot) {
+  return ctx.poolFor ? ctx.poolFor(kind, slot) : ctx.pool;
 }
 
 // Reroll every unlocked slot. Locked slots are returned untouched.
@@ -114,7 +131,8 @@ export function applyRandom(week, ctx) {
   const next = structuredClone(week);
   for (const d of DAYS) for (const s of SLOTS) {
     if (week[d].locked?.[s]) continue;
-    next[d][s] = rerollMeal(week[d][s], { ...ctx, kind: kindForSlot(s) });
+    const kind = slotKind(week, d, s);
+    next[d][s] = rerollMeal(week[d][s], { ...ctx, kind, pool: poolForSlot(ctx, kind, s) });
   }
   return next;
 }
@@ -124,7 +142,8 @@ export function fillGaps(week, ctx) {
   const next = structuredClone(week);
   for (const d of DAYS) for (const s of SLOTS) {
     if (next[d][s]) continue;
-    next[d][s] = generateMeal({ ...ctx, kind: kindForSlot(s) });
+    const kind = slotKind(week, d, s);
+    next[d][s] = generateMeal({ ...ctx, kind, pool: poolForSlot(ctx, kind, s) });
   }
   return next;
 }

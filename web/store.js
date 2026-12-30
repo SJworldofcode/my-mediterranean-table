@@ -39,6 +39,32 @@ function write(key, value) {
   try { localStorage.setItem(key, JSON.stringify(value)); } catch {}
 }
 
+// Pantry model: each food lives under exactly one category, with availability checkboxes per meal slot.
+//   categories: proteins, grains, veggies, sauces, finishers, base, fruit, toppings
+//   slots: { breakfast, lunch, dinner } booleans
+// Older data used separate `bread` (breakfast grain) and `bfinishers` lists. Those fold into grains and finishers.
+export const POOL_CATS = ["proteins", "grains", "veggies", "sauces", "finishers", "base", "fruit", "toppings"];
+const BREAKFAST_ONLY_CATS = ["base", "fruit", "toppings"];
+
+export function normalizePool(old) {
+  const out = Object.fromEntries(POOL_CATS.map(c => [c, []]));
+  const seen = new Set();
+  for (const [key, arr] of Object.entries(old || {})) {
+    const cat = key === "bread" ? "grains" : key === "bfinishers" ? "finishers" : key;
+    if (!out[cat]) continue;
+    const breakfastGrainOrFinish = key === "bread" || key === "bfinishers";
+    const defaults = (BREAKFAST_ONLY_CATS.includes(cat) || breakfastGrainOrFinish)
+      ? { breakfast: true, lunch: false, dinner: false }
+      : { breakfast: false, lunch: true, dinner: true };
+    for (const f of arr || []) {
+      if (seen.has(f.id)) continue;
+      seen.add(f.id);
+      out[cat].push({ ...normalizeFood(f), category: cat, slots: f.slots || defaults });
+    }
+  }
+  return out;
+}
+
 export function seedPool() {
   const pool = {};
   for (const group of [SEED.pantry, SEED.breakfast]) {
@@ -88,7 +114,7 @@ export function loadState() {
     const v4b = read(KEYS.v4.breakfast, null);
     pool = { ...seedPool(), ...(v4i || {}), ...(v4b || {}) };
   }
-  for (const c of Object.keys(pool)) pool[c] = pool[c].map(normalizeFood);
+  pool = normalizePool(pool);
 
   if (!week) {
     const v4 = read(KEYS.v4.weekPlan, null);
