@@ -1,0 +1,1197 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Mediterranean Table — Planner Prototype</title>
+  <script src="https://cdnjs.cloudflare.com/ajax/libs/react/18.2.0/umd/react.production.min.js"></script>
+  <script src="https://cdnjs.cloudflare.com/ajax/libs/react-dom/18.2.0/umd/react-dom.production.min.js"></script>
+  <script src="https://cdnjs.cloudflare.com/ajax/libs/babel-standalone/7.23.2/babel.min.js"></script>
+  <style>
+    * { box-sizing: border-box; margin: 0; padding: 0; }
+    body { background: #FDF6EC; color: #2C2416; font-family: Georgia, serif; }
+    button, input, select { font-family: Georgia, serif; }
+  </style>
+</head>
+<body>
+  <div id="root"></div>
+  <script>
+    window.addEventListener("error", function (e) {
+      var root = document.getElementById("root");
+      if (root && !root.dataset.mounted) {
+        root.innerHTML = '<div style="padding:20px;font-family:sans-serif;color:#7f1d1d;background:#fef2f2;margin:16px;border-radius:10px;"><b>Prototype Error:</b> ' + (e.message || "Failed to load") + '</div>';
+      }
+    });
+  </script>
+  <script type="text/babel">
+    const { useState, useEffect, useCallback, useMemo } = React;
+
+    const STORAGE_KEYS = {
+      ingredients: "med_table_ingredients_v4",
+      breakfast: "med_table_breakfast_v4",
+      badPairs: "med_table_bad_pairs_v4",
+      savedBowls: "med_table_saved_bowls_v4",
+      savedBfasts: "med_table_saved_bfasts_v4",
+      weekPlan: "med_table_week_plan_v4",
+      locks: "med_table_locks_v4",
+      coast: "med_table_coast_v4",
+      unit: "med_table_unit_v4",
+    };
+
+    const DAYS = ["Mon", "Tue", "Wed", "Thu", "Fri", "Sat", "Sun"];
+    const SLOTS = ["breakfast", "lunch", "dinner"];
+    const SLOT_LABELS = { breakfast: "Breakfast", lunch: "Lunch Bowl", dinner: "Dinner Bowl" };
+    const GRAMS_PER_OZ = 28.3495;
+
+    const COASTS = {
+      N: { label:"North", countries:"Italy, Greece, Croatia, Albania", emoji:"🟦" },
+      E: { label:"East",  countries:"Lebanon, Israel, Syria, Turkey, Palestine", emoji:"🟩" },
+      S: { label:"South", countries:"Tunisia, Libya, Egypt, Algeria", emoji:"🟧" },
+      W: { label:"West",  countries:"Morocco, Spain, Southern France", emoji:"🟥" },
+      G: { label:"Global",countries:"Pan-Mediterranean", emoji:"🌍" },
+    };
+
+    const COAST_MAP = {
+      p1:"G", p3:"E", p4:"G", p5:"N", p6:"G", p7:"N", p8:"G", p9:"G", p10:"N", p11:"N",
+      g1:"S", g2:"N", g3:"N", g4:"E", g5:"E", g6:"G", g7:"G", g8:"E", g9:"G",
+      v1:"G", v2:"G", v3:"G", v4:"N", v5:"G", v6:"N", v7:"G", v8:"G", v9:"N", v10:"N", v11:"E", v12:"W", v13:"G",
+      s1:"N", s2:"E", s3:"S", s4:"E", s5:"W", s6:"E", s7:"W", s8:"N", s9:"E", s10:"N",
+      f1:"E", f2:"E", f3:"G", f4:"G", f5:"G", f6:"G", f7:"G", f8:"G", f9:"E", f10:"G", f11:"E", f12:"N",
+      b1:"N", b2:"E", b3:"G", b4:"G", b5:"S", b6:"N",
+      fr1:"G", fr2:"W", fr3:"E", fr4:"G", fr5:"G", fr6:"E",
+      t1:"G", t2:"G", t3:"G", t4:"G", t5:"G", t6:"G", t7:"E",
+      br1:"N", br2:"E", br3:"N", br4:"E",
+      bf1:"G", bf2:"W", bf3:"G", bf4:"E", bf5:"E", bf6:"N",
+    };
+
+    const GLOSSARY = {
+      p1:  { what:"Boneless chicken breast or thigh grilled over high heat.", use:"Slice thin over grains.", find:"Any grocery store." },
+      p3:  { what:"Crispy chickpea fritters with herbs and spices.", use:"Pairs with tzatziki or hummus.", find:"Trader Joe's or Middle Eastern markets." },
+      p4:  { what:"Small shellfish with a mild, sweet flavor.", use:"Sauté in olive oil and garlic 3-4 min.", find:"Any grocery store." },
+      p5:  { what:"Omega-3-rich fatty fish.", use:"Bake at 400F for 12-15 min.", find:"Any grocery store." },
+      p6:  { what:"High-fiber, high-protein legumes.", use:"Rinse canned or cook dried.", find:"Any grocery store." },
+      p7:  { what:"Firm Cypriot cheese that sears without melting.", use:"Pan-fry 2-3 min per side.", find:"Specialty grocers." },
+      p8:  { what:"Versatile, protein-rich tuna.", use:"Drain and flake over grains.", find:"Any grocery store." },
+      p9:  { what:"Hard-boiled eggs.", use:"Slice over bowls or mezze.", find:"Any grocery store." },
+      p10: { what:"Nutrient-dense oily fish.", use:"Serve with lemon and capers.", find:"Most grocery stores." },
+      p11: { what:"Creamy Tuscan white beans.", use:"Toss with olive oil and rosemary.", find:"Any grocery store." },
+      g1: { what:"Steamed semolina pasta.", use:"Fluff with fork.", find:"Pasta aisle." },
+      g2: { what:"Rice-shaped pasta.", use:"Cook 8-10 min.", find:"Pasta aisle." },
+      g3: { what:"Chewy ancient wheat grain.", use:"Simmer 25-30 min.", find:"Most grocery stores." },
+      g4: { what:"Parboiled cracked wheat.", use:"Hydrate in hot water/broth.", find:"Middle Eastern markets." },
+      g5: { what:"Middle Eastern flatbread.", use:"Warm in dry skillet.", find:"Any grocery store." },
+      g6: { what:"Whole-grain rice.", use:"Simmer 40-45 min.", find:"Any grocery store." },
+      g7: { what:"Fiber-rich legumes.", use:"Simmer 20-25 min.", find:"Any grocery store." },
+      g8: { what:"Smoky roasted green wheat.", use:"Simmer like rice.", find:"Specialty grocers." },
+      g9: { what:"Complete-protein seed/grain.", use:"Rinse and simmer 15 min.", find:"Any grocery store." },
+      s2: { what:"Chickpea, tahini, lemon, garlic dip.", use:"Base layer or sauce.", find:"Any grocery store." },
+      s4: { what:"Lemon-garlic thinned tahini.", use:"Drizzle over bowls.", find:"Make fresh." },
+      f4: { what:"Extra virgin olive oil finishing drizzle.", use:"Add at serving.", find:"Any grocery store." },
+      b1: { what:"Thick strained yogurt.", use:"High-protein breakfast base.", find:"Any grocery store." },
+    };
+
+    const NUTR_SEED = {
+      p1:  { g:130, kcal:165, p:31,   c:0,    f:3.6,  fib:0,   na:75 },
+      p3:  { g:110, kcal:333, p:13.3, c:31.8, f:17.8, fib:4.9, na:294 },
+      p4:  { g:130, kcal:99,  p:24,   c:0.2,  f:0.3,  fib:0,   na:566 },
+      p5:  { g:140, kcal:208, p:20.4, c:0,    f:13.4, fib:0,   na:59 },
+      p6:  { g:120, kcal:164, p:8.9,  c:27.4, f:2.6,  fib:7.6, na:238 },
+      p7:  { g:80,  kcal:321, p:21.2, c:1.8,  f:26.9, fib:0,   na:1150 },
+      p8:  { g:110, kcal:132, p:28.2, c:0,    f:1.3,  fib:0,   na:247 },
+      p9:  { g:100, kcal:155, p:12.6, c:1.1,  f:10.6, fib:0,   na:124 },
+      p10: { g:95,  kcal:208, p:24.6, c:0,    f:11.5, fib:0,   na:505 },
+      p11: { g:120, kcal:139, p:9.7,  c:25.1, f:0.4,  fib:6.3, na:250 },
+      g1:  { g:120, kcal:112, p:3.8,  c:23.2, f:0.2,  fib:1.4, na:5 },
+      g2:  { g:120, kcal:131, p:4.5,  c:25.1, f:0.9,  fib:1.2, na:6 },
+      g3:  { g:120, kcal:123, p:4.7,  c:25.6, f:1,    fib:3.5, na:5 },
+      g4:  { g:120, kcal:83,  p:3.1,  c:18.6, f:0.2,  fib:4.5, na:5 },
+      g5:  { g:60,  kcal:275, p:9.1,  c:55.7, f:1.2,  fib:2.2, na:536 },
+      g6:  { g:120, kcal:123, p:2.7,  c:25.6, f:1,    fib:1.6, na:4 },
+      g7:  { g:120, kcal:116, p:9,    c:20.1, f:0.4,  fib:7.9, na:2 },
+      g8:  { g:120, kcal:130, p:4.8,  c:26,   f:1.2,  fib:4.2, na:8 },
+      g9:  { g:120, kcal:120, p:4.4,  c:21.3, f:1.9,  fib:2.8, na:7 },
+      v1:  { g:90,  kcal:31,  p:1,    c:6.3,  f:0.3,  fib:2.1, na:4 },
+      v2:  { g:80,  kcal:15,  p:0.7,  c:3.6,  f:0.1,  fib:0.5, na:2 },
+      v3:  { g:80,  kcal:18,  p:0.9,  c:3.9,  f:0.2,  fib:1.2, na:5 },
+      v4:  { g:30,  kcal:145, p:1.2,  c:6.3,  f:14,   fib:3.2, na:1556 },
+      v5:  { g:90,  kcal:35,  p:0.8,  c:8.7,  f:0.2,  fib:2.5, na:1 },
+      v6:  { g:70,  kcal:53,  p:2.9,  c:11.1, f:0.3,  fib:5.4, na:80 },
+      v7:  { g:60,  kcal:23,  p:2.9,  c:3.6,  f:0.4,  fib:2.2, na:79 },
+      v8:  { g:30,  kcal:40,  p:1.1,  c:9.3,  f:0.1,  fib:1.7, na:4 },
+      v9:  { g:90,  kcal:17,  p:1.2,  c:3.1,  f:0.3,  fib:1,   na:8 },
+      v10: { g:25,  kcal:213, p:14.1, c:55.8, f:2.9,  fib:12.3,na:266 },
+      v11: { g:80,  kcal:43,  p:1.6,  c:9.6,  f:0.2,  fib:2.8, na:78 },
+      v12: { g:50,  kcal:31,  p:1.2,  c:7.3,  f:0.2,  fib:3.1, na:52 },
+      v13: { g:10,  kcal:23,  p:2.4,  c:4.9,  f:0.9,  fib:3.2, na:2964 },
+      s1:  { g:45,  kcal:120, p:4.5,  c:5.5,  f:9,    fib:0.2, na:220 },
+      s2:  { g:45,  kcal:166, p:7.9,  c:14.3, f:9.6,  fib:6,   na:379 },
+      s3:  { g:15,  kcal:95,  p:2.5,  c:11,   f:5,    fib:3,   na:1200 },
+      s4:  { g:30,  kcal:595, p:17,   c:21.2, f:53.8, fib:9.3, na:115 },
+      s5:  { g:30,  kcal:340, p:3,    c:9,    f:33,   fib:2,   na:580 },
+      s6:  { g:20,  kcal:680, p:4,    c:18,   f:68,   fib:4,   na:900 },
+      s7:  { g:35,  kcal:310, p:5,    c:12,   f:27,   fib:3,   na:480 },
+      s8:  { g:40,  kcal:240, p:2,    c:16,   f:19,   fib:1.5, na:320 },
+      s9:  { g:45,  kcal:140, p:3.5,  c:9,    f:10.5, fib:3.5, na:310 },
+      s10: { g:25,  kcal:450, p:10,   c:8,    f:42,   fib:2.5, na:820 },
+      f1:  { g:3,   kcal:300, p:5,    c:60,   f:8,    fib:18,  na:10 },
+      f2:  { g:5,   kcal:310, p:12,   c:42,   f:14,   fib:16,  na:1400 },
+      f3:  { g:15,  kcal:29,  p:0.4,  c:9.3,  f:0.3,  fib:0.4, na:1 },
+      f4:  { g:10,  kcal:884, p:0,    c:0,    f:100,  fib:0,   na:2 },
+      f5:  { g:5,   kcal:70,  p:3.8,  c:14.9, f:0.9,  fib:8,   na:31 },
+      f6:  { g:6,   kcal:36,  p:3,    c:6.3,  f:0.8,  fib:3.3, na:56 },
+      f7:  { g:8,   kcal:23,  p:2.4,  c:4.9,  f:0.9,  fib:3.2, na:2964 },
+      f8:  { g:12,  kcal:673, p:13.7, c:13.1, f:68.4, fib:3.7, na:2 },
+      f9:  { g:30,  kcal:83,  p:1.7,  c:18.7, f:1.2,  fib:4,   na:3 },
+      f10: { g:1,   kcal:0,   p:0,    c:0,    f:0,    fib:0,   na:38000 },
+      f11: { g:2,   kcal:280, p:12,   c:45,   f:12,   fib:20,  na:30 },
+      f12: { g:5,   kcal:43,  p:3.5,  c:7,    f:1.1,  fib:2.1, na:61 },
+      b1:  { g:170, kcal:97,  p:9,    c:3.6,  f:5,    fib:0,   na:36 },
+      b2:  { g:120, kcal:154, p:6.5,  c:5.2,  f:11.8, fib:0,   na:280 },
+      b3:  { g:130, kcal:148, p:10.5, c:1.6,  f:10.8, fib:0,   na:180 },
+      b4:  { g:100, kcal:143, p:12.5, c:0.8,  f:9.5,  fib:0,   na:124 },
+      b5:  { g:220, kcal:78,  p:4.8,  c:6.2,  f:3.9,  fib:1.6, na:260 },
+      b6:  { g:140, kcal:135, p:6.8,  c:4.8,  f:10.2, fib:1,   na:480 },
+      fr1: { g:90,  kcal:57,  p:0.7,  c:14.5, f:0.3,  fib:2.4, na:1 },
+      fr2: { g:80,  kcal:74,  p:0.8,  c:19.2, f:0.3,  fib:2.9, na:1 },
+      fr3: { g:60,  kcal:83,  p:1.7,  c:18.7, f:1.2,  fib:4,   na:3 },
+      fr4: { g:120, kcal:47,  p:0.9,  c:11.8, f:0.1,  fib:2.4, na:0 },
+      fr5: { g:130, kcal:34,  p:0.8,  c:8.2,  f:0.2,  fib:0.9, na:16 },
+      fr6: { g:50,  kcal:277, p:1.8,  c:75,   f:0.2,  fib:6.7, na:1 },
+      t1:  { g:20,  kcal:654, p:15.2, c:13.7, f:65.2, fib:6.7, na:2 },
+      t2:  { g:20,  kcal:579, p:21.2, c:21.6, f:49.9, fib:12.5,na:1 },
+      t3:  { g:15,  kcal:304, p:0.3,  c:82.4, f:0,    fib:0.2, na:4 },
+      t4:  { g:30,  kcal:471, p:13.7, c:53.9, f:24.3, fib:7.2, na:26 },
+      t5:  { g:12,  kcal:673, p:13.7, c:13.1, f:68.4, fib:3.7, na:2 },
+      t6:  { g:15,  kcal:559, p:30.2, c:10.7, f:49,   fib:6,   na:7 },
+      t7:  { g:15,  kcal:680, p:4,    c:18,   f:68,   fib:4,   na:900 },
+      br1: { g:60,  kcal:289, p:10.9, c:56.8, f:1.6,  fib:2.4, na:602 },
+      br2: { g:60,  kcal:266, p:9.8,  c:55.1, f:1.7,  fib:7.4, na:536 },
+      br3: { g:65,  kcal:290, p:7.5,  c:48,   f:7.2,  fib:2.2, na:540 },
+      br4: { g:45,  kcal:277, p:9.5,  c:56.5, f:1.2,  fib:2.5, na:510 },
+      bf1: { g:4,   kcal:70,  p:3.8,  c:14.9, f:0.9,  fib:8,   na:31 },
+      bf2: { g:2,   kcal:247, p:4,    c:80.6, f:1.2,  fib:53.1,na:10 },
+      bf3: { g:1,   kcal:0,   p:0,    c:0,    f:0,    fib:0,   na:38000 },
+      bf4: { g:3,   kcal:300, p:5,    c:60,   f:8,    fib:18,  na:10 },
+      bf5: { g:2,   kcal:280, p:12,   c:45,   f:12,   fib:20,  na:30 },
+      bf6: { g:4,   kcal:43,  p:3.5,  c:7,    f:1.1,  fib:2.1, na:61 },
+    };
+
+    const withNutr = (item) => {
+      const n = NUTR_SEED[item.id] || { g:80, kcal:120, p:5, c:15, f:4, fib:2, na:120 };
+      return {
+        ...item,
+        favorite: false,
+        disliked: false,
+        defaultGrams: n.g,
+        nutritionPer100g: { kcal:n.kcal, proteinG:n.p, carbsG:n.c, fatG:n.f, fiberG:n.fib, sodiumMg:n.na },
+      };
+    };
+
+    const INITIAL_INGREDIENTS = {
+      proteins: [
+        { id:"p1",  name:"Grilled Chicken",  emoji:"🍗", heart:false },
+        { id:"p3",  name:"Falafel",          emoji:"🟤", heart:true  },
+        { id:"p4",  name:"Shrimp",           emoji:"🦐", heart:true  },
+        { id:"p5",  name:"Salmon",           emoji:"🐟", heart:true  },
+        { id:"p6",  name:"Chickpeas",        emoji:"🫘", heart:true  },
+        { id:"p7",  name:"Halloumi",         emoji:"🧀", heart:false },
+        { id:"p8",  name:"Tuna",             emoji:"🐠", heart:true  },
+        { id:"p9",  name:"Hard Boiled Egg",  emoji:"🥚", heart:true  },
+        { id:"p10", name:"Sardines",         emoji:"🐟", heart:true  },
+        { id:"p11", name:"White Beans",      emoji:"🫘", heart:true  },
+      ].map(withNutr),
+      grains: [
+        { id:"g1", name:"Couscous",     emoji:"🌾", heart:false },
+        { id:"g2", name:"Orzo",         emoji:"🍚", heart:false },
+        { id:"g3", name:"Farro",        emoji:"🌿", heart:true  },
+        { id:"g4", name:"Bulgur Wheat", emoji:"🌾", heart:true  },
+        { id:"g5", name:"Pita",         emoji:"🫓", heart:false },
+        { id:"g6", name:"Brown Rice",   emoji:"🍚", heart:true  },
+        { id:"g7", name:"Lentils",      emoji:"🫘", heart:true  },
+        { id:"g8", name:"Freekeh",      emoji:"🌿", heart:true  },
+        { id:"g9", name:"Quinoa",       emoji:"🌾", heart:false },
+      ].map(withNutr),
+      veggies: [
+        { id:"v1",  name:"Roasted Peppers",   emoji:"🫑", heart:true },
+        { id:"v2",  name:"Cucumber",          emoji:"🥒", heart:true },
+        { id:"v3",  name:"Cherry Tomatoes",   emoji:"🍅", heart:true },
+        { id:"v4",  name:"Kalamata Olives",   emoji:"🫒", heart:true },
+        { id:"v5",  name:"Roasted Eggplant",  emoji:"🍆", heart:true },
+        { id:"v6",  name:"Artichoke Hearts",  emoji:"🌿", heart:true },
+        { id:"v7",  name:"Spinach",           emoji:"🥬", heart:true },
+        { id:"v8",  name:"Red Onion",         emoji:"🧅", heart:true },
+        { id:"v9",  name:"Zucchini",          emoji:"🥬", heart:true },
+        { id:"v10", name:"Sun-Dried Tomatoes",emoji:"🍅", heart:true },
+        { id:"v11", name:"Roasted Beets",     emoji:"🟣", heart:true },
+        { id:"v12", name:"Fennel",            emoji:"🌿", heart:true },
+        { id:"v13", name:"Capers",            emoji:"🟢", heart:true },
+      ].map(withNutr),
+      sauces: [
+        { id:"s1",  name:"Tzatziki",             emoji:"🥣", heart:false },
+        { id:"s2",  name:"Hummus",               emoji:"🫙", heart:true  },
+        { id:"s3",  name:"Harissa",              emoji:"🌶️", heart:true  },
+        { id:"s4",  name:"Lemon Tahini",         emoji:"🍋", heart:true  },
+        { id:"s5",  name:"Chermoula",            emoji:"🌿", heart:true  },
+        { id:"s6",  name:"Olive Oil and Zaatar", emoji:"🫒", heart:true  },
+        { id:"s7",  name:"Romesco",              emoji:"🫙", heart:true  },
+        { id:"s8",  name:"Skordalia",            emoji:"🧄", heart:true  },
+        { id:"s9",  name:"Baba Ganoush",         emoji:"🍆", heart:true  },
+        { id:"s10", name:"Pesto",                emoji:"🌿", heart:true  },
+      ].map(withNutr),
+      finishers: [
+        { id:"f1",  name:"Sumac",            emoji:"🟤", heart:true  },
+        { id:"f2",  name:"Za'atar",          emoji:"🌿", heart:true  },
+        { id:"f3",  name:"Fresh Lemon",      emoji:"🍋", heart:true  },
+        { id:"f4",  name:"Good Olive Oil",   emoji:"🫒", heart:true  },
+        { id:"f5",  name:"Fresh Mint",       emoji:"🌿", heart:true  },
+        { id:"f6",  name:"Fresh Parsley",    emoji:"🌿", heart:true  },
+        { id:"f7",  name:"Capers",           emoji:"🟢", heart:true  },
+        { id:"f8",  name:"Toasted Pine Nuts",emoji:"🌰", heart:true  },
+        { id:"f9",  name:"Pomegranate Seeds",emoji:"🔴", heart:true  },
+        { id:"f10", name:"Flaky Sea Salt",   emoji:"🧂", heart:false },
+        { id:"f11", name:"Aleppo Pepper",    emoji:"🌶️", heart:true  },
+        { id:"f12", name:"Fresh Dill",       emoji:"🌿", heart:true  },
+      ].map(withNutr),
+    };
+
+    const INITIAL_BREAKFAST = {
+      base: [
+        { id:"b1", name:"Greek Yogurt",      emoji:"🥛", heart:true  },
+        { id:"b2", name:"Labneh",            emoji:"🫙", heart:true  },
+        { id:"b3", name:"Scrambled Eggs",    emoji:"🍳", heart:true  },
+        { id:"b4", name:"Soft Boiled Eggs",  emoji:"🥚", heart:true  },
+        { id:"b5", name:"Shakshuka",         emoji:"🍅", heart:true  },
+        { id:"b6", name:"Feta and Tomatoes", emoji:"🧀", heart:false },
+      ].map(withNutr),
+      fruit: [
+        { id:"fr1", name:"Fresh Berries",      emoji:"🫐", heart:true },
+        { id:"fr2", name:"Sliced Figs",        emoji:"🟣", heart:true },
+        { id:"fr3", name:"Pomegranate Seeds",  emoji:"🔴", heart:true },
+        { id:"fr4", name:"Sliced Orange",      emoji:"🍊", heart:true },
+        { id:"fr5", name:"Melon",              emoji:"🍈", heart:true },
+        { id:"fr6", name:"Dates",              emoji:"🟤", heart:true },
+      ].map(withNutr),
+      toppings: [
+        { id:"t1", name:"Walnuts",             emoji:"🌰", heart:true  },
+        { id:"t2", name:"Almonds",             emoji:"🌰", heart:true  },
+        { id:"t3", name:"Honey",               emoji:"🍯", heart:true  },
+        { id:"t4", name:"Granola",             emoji:"🌾", heart:false },
+        { id:"t5", name:"Pine Nuts",           emoji:"🌰", heart:true  },
+        { id:"t6", name:"Pumpkin Seeds",       emoji:"🟢", heart:true  },
+        { id:"t7", name:"Olive Oil and Zaatar",emoji:"🫒", heart:true  },
+      ].map(withNutr),
+      bread: [
+        { id:"br1", name:"Sourdough Toast",    emoji:"🍞", heart:false },
+        { id:"br2", name:"Whole Wheat Pita",   emoji:"🫓", heart:true  },
+        { id:"br3", name:"Focaccia",           emoji:"🍞", heart:false },
+        { id:"br4", name:"Lavash",             emoji:"🫓", heart:true  },
+      ].map(withNutr),
+      bfinishers: [
+        { id:"bf1", name:"Fresh Mint",         emoji:"🌿", heart:true  },
+        { id:"bf2", name:"Cinnamon",           emoji:"🟤", heart:true  },
+        { id:"bf3", name:"Flaky Sea Salt",     emoji:"🧂", heart:false },
+        { id:"bf4", name:"Sumac",              emoji:"🟤", heart:true  },
+        { id:"bf5", name:"Aleppo Pepper",      emoji:"🌶️", heart:true  },
+        { id:"bf6", name:"Fresh Dill",         emoji:"🌿", heart:true  },
+      ].map(withNutr),
+    };
+
+    const CATEGORY_META = {
+      proteins:  { label:"Protein" },
+      grains:    { label:"Grain" },
+      veggies:   { label:"Veggies" },
+      sauces:    { label:"Sauce" },
+      finishers: { label:"Finishing Touch" },
+    };
+
+    const BOWL_CATS  = ["proteins","grains","veggies","sauces"];
+    const BFAST_CATS = ["base","fruit","toppings","bread"];
+
+    function cloneData(obj) {
+      if (typeof structuredClone === "function") {
+        try { return structuredClone(obj); } catch {}
+      }
+      return JSON.parse(JSON.stringify(obj));
+    }
+
+    function loadLS(key, fallback) {
+      try {
+        const raw = localStorage.getItem(key);
+        return raw ? JSON.parse(raw) : (typeof fallback === "function" ? fallback() : fallback);
+      } catch {
+        return typeof fallback === "function" ? fallback() : fallback;
+      }
+    }
+
+    function saveLS(key, value) {
+      try { localStorage.setItem(key, JSON.stringify(value)); } catch {}
+    }
+
+    function getCoast(id) { return COAST_MAP[id] || "G"; }
+    function inCoast(item, coast) {
+      if (!coast) return true;
+      const c = getCoast(item.id);
+      return c === "G" || c === coast;
+    }
+
+    function weightedPick(items, favIds) {
+      const pool = items.flatMap(i => favIds.has(i.id) ? [i, i, i] : [i]);
+      return pool.length ? pool[Math.floor(Math.random() * pool.length)] : items[0];
+    }
+
+    function weightedPickMultiple(items, favIds, count = 2) {
+      const pool = [...items], out = [];
+      for (let i = 0; i < count && pool.length > 0; i++) {
+        const w = pool.flatMap(x => favIds.has(x.id) ? [x, x, x] : [x]);
+        const pick = w[Math.floor(Math.random() * w.length)];
+        out.push(pick);
+        pool.splice(pool.findIndex(x => x.id === pick.id), 1);
+      }
+      return out;
+    }
+
+    function formatQty(grams, unit) {
+      const g = Number(grams || 0);
+      if (unit === "oz") return `${(g / GRAMS_PER_OZ).toFixed(1)} oz`;
+      return `${Math.round(g)} g`;
+    }
+
+    function toInputQty(grams, unit) {
+      const g = Number(grams || 0);
+      return unit === "oz" ? Number((g / GRAMS_PER_OZ).toFixed(1)) : Math.round(g);
+    }
+
+    function fromInputQty(val, unit) {
+      const n = Math.max(0, Number(val) || 0);
+      return unit === "oz" ? n * GRAMS_PER_OZ : n;
+    }
+
+    function itemUnit(item, fallbackUnit) {
+      return (item && item.unit) ? item.unit : fallbackUnit;
+    }
+
+    function calcNutrition(entries) {
+      return entries.reduce((acc, { item, grams }) => {
+        if (!item) return acc;
+        const g = Number(grams ?? item.defaultGrams ?? 0);
+        const n = item.nutritionPer100g || { kcal:0, proteinG:0, carbsG:0, fatG:0, fiberG:0, sodiumMg:0 };
+        const factor = g / 100;
+        acc.grams += g;
+        acc.kcal += n.kcal * factor;
+        acc.proteinG += n.proteinG * factor;
+        acc.carbsG += n.carbsG * factor;
+        acc.fatG += n.fatG * factor;
+        acc.fiberG += n.fiberG * factor;
+        acc.sodiumMg += n.sodiumMg * factor;
+        return acc;
+      }, { grams:0, kcal:0, proteinG:0, carbsG:0, fatG:0, fiberG:0, sodiumMg:0 });
+    }
+
+    function mealToEntries(meal, isBreakfast) {
+      if (!meal) return [];
+      const cats = isBreakfast ? BFAST_CATS : BOWL_CATS;
+      const finKey = isBreakfast ? "bfinishers" : "finishers";
+      const gramsMap = meal.grams || {};
+      const entries = cats.map(c => ({ cat:c, item:meal[c], grams: gramsMap[c] ?? meal[c]?.defaultGrams ?? 0 })).filter(e => e.item);
+      (meal[finKey] || []).forEach((f, idx) => entries.push({ cat:`${finKey}_${idx}`, item:f, grams: gramsMap[f.id] ?? f.defaultGrams ?? 0 }));
+      return entries;
+    }
+
+    function downloadCSV(filename, rows) {
+      const csv = rows.map(r => r.map(v => `"${String(v ?? "").replace(/"/g, '""')}"`).join(",")).join("\n");
+      const blob = new Blob([csv], { type: "text/csv;charset=utf-8;" });
+      const url = URL.createObjectURL(blob);
+      const a = document.createElement("a");
+      a.href = url;
+      a.download = filename;
+      a.click();
+      URL.revokeObjectURL(url);
+    }
+
+    function formatCronometerText(title, meal, isBreakfast, unit) {
+      const entries = mealToEntries(meal, isBreakfast);
+      const totals = calcNutrition(entries);
+      const lines = [
+        `# ${title} (Cronometer Reference)`,
+        "Ingredient,Grams,Oz,Kcal,Protein_g,Carbs_g,Fat_g,Fiber_g,Sodium_mg",
+      ];
+      entries.forEach(({ item, grams }) => {
+        const g = Number(grams || 0);
+        const f = g / 100;
+        const n = item.nutritionPer100g || {};
+        lines.push(`${item.name},${Math.round(g)},${(g/GRAMS_PER_OZ).toFixed(1)},${Math.round((n.kcal||0)*f)},${((n.proteinG||0)*f).toFixed(1)},${((n.carbsG||0)*f).toFixed(1)},${((n.fatG||0)*f).toFixed(1)},${((n.fiberG||0)*f).toFixed(1)},${Math.round((n.sodiumMg||0)*f)}`);
+      });
+      lines.push(`TOTAL,${Math.round(totals.grams)},${(totals.grams/GRAMS_PER_OZ).toFixed(1)},${Math.round(totals.kcal)},${totals.proteinG.toFixed(1)},${totals.carbsG.toFixed(1)},${totals.fatG.toFixed(1)},${totals.fiberG.toFixed(1)},${Math.round(totals.sodiumMg)}`);
+      return lines.join("\n");
+    }
+
+    function NutritionBar({ totals, unit }) {
+      return (
+        <div style={{
+          display:"grid", gridTemplateColumns:"repeat(6,1fr)", gap:6,
+          background:"#FDF6EC", border:"1px solid #D4B896", borderRadius:10,
+          padding:8, marginTop:10, fontSize:11, textAlign:"center",
+        }}>
+          <div><div style={{color:"#8B7355"}}>Kcal</div><b>{Math.round(totals.kcal)}</b></div>
+          <div><div style={{color:"#8B7355"}}>Protein</div><b>{totals.proteinG.toFixed(1)}g</b></div>
+          <div><div style={{color:"#8B7355"}}>Carbs</div><b>{totals.carbsG.toFixed(1)}g</b></div>
+          <div><div style={{color:"#8B7355"}}>Fat</div><b>{totals.fatG.toFixed(1)}g</b></div>
+          <div><div style={{color:"#8B7355"}}>Fiber</div><b>{totals.fiberG.toFixed(1)}g</b></div>
+          <div><div style={{color:"#8B7355"}}>Qty</div><b>{formatQty(totals.grams, unit)}</b></div>
+        </div>
+      );
+    }
+
+    function App() {
+      const [unit, setUnit] = useState(() => loadLS(STORAGE_KEYS.unit, "g"));
+      const [ingredients, setIngredients] = useState(() => loadLS(STORAGE_KEYS.ingredients, INITIAL_INGREDIENTS));
+      const [breakfast, setBreakfast] = useState(() => loadLS(STORAGE_KEYS.breakfast, INITIAL_BREAKFAST));
+      const [badPairs, setBadPairs] = useState(() => loadLS(STORAGE_KEYS.badPairs, []));
+      const [savedBowls, setSavedBowls] = useState(() => loadLS(STORAGE_KEYS.savedBowls, []));
+      const [savedBfasts, setSavedBfasts] = useState(() => loadLS(STORAGE_KEYS.savedBfasts, []));
+      const [locks, setLocks] = useState(() => loadLS(STORAGE_KEYS.locks, {}));
+      const [selectedCoast, setSelectedCoast] = useState(() => loadLS(STORAGE_KEYS.coast, null));
+
+      // Everything starts LOCKED by default
+      const [weekPlan, setWeekPlan] = useState(() => loadLS(STORAGE_KEYS.weekPlan, () => {
+        const plan = {};
+        DAYS.forEach(d => {
+          plan[d] = {
+            breakfast: null, lunch: null, dinner: null,
+            locked: { breakfast: false, lunch: false, dinner: false },
+          };
+        });
+        return plan;
+      }));
+
+      const urlParams = typeof window !== "undefined" ? new URLSearchParams(window.location.search) : null;
+      const paramDay = urlParams?.get("day");
+      const paramSlot = urlParams?.get("slot");
+      const initDay = DAYS.includes(paramDay) ? paramDay : "Mon";
+      const initSlot = SLOTS.includes(paramSlot) ? paramSlot : "lunch";
+      const [view, setView] = useState(paramDay ? "day" : "planner");
+      const [mode, setMode] = useState("bowl");
+      const [activeBowl, setActiveBowl] = useState(null);
+      const [activeBfast, setActiveBfast] = useState(null);
+      const [selectedDay, setSelectedDay] = useState(initDay);
+      const [selectedSlot, setSelectedSlot] = useState(initSlot);
+      const [glossaryItem, setGlossaryItem] = useState(null);
+      const [statusMsg, setStatusMsg] = useState("");
+      const [onHand, setOnHand] = useState({});
+
+      // Custom / Design-a-meal state
+      const [designIsBfast, setDesignIsBfast] = useState(false);
+      const [designPick, setDesignPick] = useState({
+        proteins: "p1", grains: "g3", veggies: "v2", sauces: "s2", finishers: ["f3", "f4"],
+        base: "b1", fruit: "fr1", toppings: "t1", bread: "br1", bfinishers: ["bf1", "bf2"],
+      });
+
+      useEffect(() => saveLS(STORAGE_KEYS.unit, unit), [unit]);
+      useEffect(() => saveLS(STORAGE_KEYS.ingredients, ingredients), [ingredients]);
+      useEffect(() => saveLS(STORAGE_KEYS.breakfast, breakfast), [breakfast]);
+      useEffect(() => saveLS(STORAGE_KEYS.badPairs, badPairs), [badPairs]);
+      useEffect(() => saveLS(STORAGE_KEYS.savedBowls, savedBowls), [savedBowls]);
+      useEffect(() => saveLS(STORAGE_KEYS.savedBfasts, savedBfasts), [savedBfasts]);
+      useEffect(() => saveLS(STORAGE_KEYS.locks, locks), [locks]);
+      useEffect(() => saveLS(STORAGE_KEYS.coast, selectedCoast), [selectedCoast]);
+      useEffect(() => saveLS(STORAGE_KEYS.weekPlan, weekPlan), [weekPlan]);
+
+      const flash = (msg) => { setStatusMsg(msg); setTimeout(() => setStatusMsg(""), 2400); };
+
+      const favIdsFor = useCallback((pool, cat) =>
+        new Set((pool[cat] || []).filter(i => i.favorite).map(i => i.id)), []);
+
+      const isBadPair = useCallback((bowl) => {
+        const ids = [...BOWL_CATS.map(c => bowl[c]), ...(bowl.finishers || [])].filter(Boolean).map(i => i.id);
+        return badPairs.some(p => ids.includes(p.a.id) && ids.includes(p.b.id));
+      }, [badPairs]);
+
+      const generateBowl = useCallback((currentLocks = locks) => {
+        let candidate = null, attempts = 0;
+        do {
+          const b = { coast: selectedCoast, grams: {} };
+          BOWL_CATS.forEach(cat => {
+            const pool = ingredients[cat].filter(i => !i.disliked && inCoast(i, selectedCoast));
+            const fallback = ingredients[cat].filter(i => !i.disliked);
+            const picked = currentLocks[cat] || weightedPick(pool.length ? pool : fallback, favIdsFor(ingredients, cat));
+            b[cat] = picked;
+            b.grams[cat] = picked.defaultGrams;
+          });
+          const finPool = ingredients.finishers.filter(i => !i.disliked && inCoast(i, selectedCoast));
+          const finFallback = ingredients.finishers.filter(i => !i.disliked);
+          b.finishers = weightedPickMultiple(finPool.length ? finPool : finFallback, favIdsFor(ingredients, "finishers"), 2);
+          b.finishers.forEach(f => { b.grams[f.id] = f.defaultGrams; });
+          candidate = b;
+          attempts++;
+        } while (isBadPair(candidate) && attempts < 25);
+        return candidate;
+      }, [ingredients, locks, selectedCoast, favIdsFor, isBadPair]);
+
+      const generateBfast = useCallback(() => {
+        const bf = { grams: {} };
+        BFAST_CATS.forEach(cat => {
+          const pool = breakfast[cat].filter(i => !i.disliked);
+          const picked = weightedPick(pool, favIdsFor(breakfast, cat));
+          bf[cat] = picked;
+          bf.grams[cat] = picked.defaultGrams;
+        });
+        const finPool = breakfast.bfinishers.filter(i => !i.disliked);
+        bf.bfinishers = weightedPickMultiple(finPool, favIdsFor(breakfast, "bfinishers"), 2);
+        bf.bfinishers.forEach(f => { bf.grams[f.id] = f.defaultGrams; });
+        return bf;
+      }, [breakfast, favIdsFor]);
+
+      const applyRandomToAll = () => {
+        setWeekPlan(prev => {
+          const next = cloneData(prev);
+          DAYS.forEach(d => {
+            next[d].breakfast = generateBfast();
+            next[d].lunch = generateBowl({});
+            next[d].dinner = generateBowl({});
+          });
+          return next;
+        });
+        flash("Applied random meals to all 21 slots");
+      };
+
+      const setAllLocks = (lockedState) => {
+        setWeekPlan(prev => {
+          const next = cloneData(prev);
+          DAYS.forEach(d => {
+            next[d].locked = { breakfast: lockedState, lunch: lockedState, dinner: lockedState };
+          });
+          return next;
+        });
+        flash(lockedState ? "Locked all slots" : "Unlocked all slots");
+      };
+
+      const assignMealToSlot = (meal, isBfast, day = selectedDay, slot = selectedSlot) => {
+        const targetSlot = isBfast ? "breakfast" : slot;
+        setWeekPlan(prev => ({
+          ...prev,
+          [day]: { ...prev[day], [targetSlot]: cloneData(meal) },
+        }));
+        flash(`Assigned to ${day} ${SLOT_LABELS[targetSlot]}`);
+      };
+
+      const buildDesignedMeal = () => {
+        const grams = {};
+        if (designIsBfast) {
+          const bf = { grams };
+          BFAST_CATS.forEach(cat => {
+            const item = breakfast[cat].find(i => i.id === designPick[cat]) || breakfast[cat][0];
+            bf[cat] = item;
+            grams[cat] = item.defaultGrams;
+          });
+          const fins = (designPick.bfinishers || []).map(id => breakfast.bfinishers.find(i => i.id === id)).filter(Boolean);
+          bf.bfinishers = fins.length ? fins : [breakfast.bfinishers[0]];
+          bf.bfinishers.forEach(f => { grams[f.id] = f.defaultGrams; });
+          return bf;
+        }
+        const bowl = { coast: selectedCoast, grams };
+        BOWL_CATS.forEach(cat => {
+          const item = ingredients[cat].find(i => i.id === designPick[cat]) || ingredients[cat][0];
+          bowl[cat] = item;
+          grams[cat] = item.defaultGrams;
+        });
+        const fins = (designPick.finishers || []).map(id => ingredients.finishers.find(i => i.id === id)).filter(Boolean);
+        bowl.finishers = fins.length ? fins : [ingredients.finishers[0]];
+        bowl.finishers.forEach(f => { grams[f.id] = f.defaultGrams; });
+        return bowl;
+      };
+
+      const favoriteItems = useMemo(() => {
+        const out = [];
+        Object.entries(ingredients).forEach(([cat, items]) => {
+          items.filter(i => i.favorite).forEach(i => out.push({ pool: "bowl", cat, item: i }));
+        });
+        Object.entries(breakfast).forEach(([cat, items]) => {
+          items.filter(i => i.favorite).forEach(i => out.push({ pool: "bfast", cat, item: i }));
+        });
+        return out;
+      }, [ingredients, breakfast]);
+
+      const currentMeal = mode === "bowl" ? activeBowl : activeBfast;
+      const currentTotals = useMemo(() => calcNutrition(mealToEntries(currentMeal, mode === "breakfast")), [currentMeal, mode]);
+
+      const selectedSlotMeal = weekPlan[selectedDay]?.[selectedSlot];
+      const selectedSlotIsBfast = selectedSlot === "breakfast";
+      const selectedSlotTotals = useMemo(() => calcNutrition(mealToEntries(selectedSlotMeal, selectedSlotIsBfast)), [selectedSlotMeal, selectedSlotIsBfast]);
+
+      const shoppingList = useMemo(() => {
+        const map = new Map();
+        DAYS.forEach(d => {
+          SLOTS.forEach(s => {
+            const meal = weekPlan[d]?.[s];
+            mealToEntries(meal, s === "breakfast").forEach(({ item, grams }) => {
+              const prev = map.get(item.id);
+              if (prev) prev.grams += Number(grams || 0);
+              else map.set(item.id, { item, grams: Number(grams || 0) });
+            });
+          });
+        });
+        return Array.from(map.values()).sort((a, b) => a.item.name.localeCompare(b.item.name));
+      }, [weekPlan]);
+
+      const copyText = (text, label) => {
+        navigator.clipboard?.writeText(text).then(() => flash(`Copied ${label}`));
+      };
+
+      const S = {
+        wrap: { maxWidth: 1080, margin: "0 auto", paddingBottom: 60 },
+        header: { background: "#2C5F2E", color: "#F5EDD8", padding: "18px 20px", display: "flex", justifyContent: "space-between", alignItems: "center", flexWrap: "wrap", gap: 10 },
+        nav: { display: "flex", gap: 4, background: "#F5EDD8", borderBottom: "2px solid #C8A96E", padding: "0 12px", flexWrap: "wrap" },
+        navBtn: (a) => ({ padding: "10px 14px", border: "none", background: a ? "#2C5F2E" : "transparent", color: a ? "#F5EDD8" : "#2C2416", fontWeight: a ? "bold" : "normal", cursor: "pointer", fontSize: 13 }),
+        card: { background: "#fff", borderRadius: 14, padding: 16, boxShadow: "0 2px 10px rgba(44,36,22,.08)", marginTop: 14 },
+        btn: (bg="#2C5F2E", fg="#F5EDD8") => ({ padding: "8px 12px", borderRadius: 8, border: "none", background: bg, color: fg, cursor: "pointer", fontSize: 13 }),
+        btnOut: { padding: "8px 12px", borderRadius: 8, border: "1.5px solid #C8A96E", background: "#FDF6EC", color: "#2C2416", cursor: "pointer", fontSize: 13 },
+      };
+
+      return (
+        <div style={S.wrap}>
+          <div style={S.header}>
+            <div>
+              <h1 style={{ fontSize: 22, fontWeight: "normal" }}>🫒 Mediterranean Table</h1>
+              <div style={{ fontSize: 12, opacity: 0.85, fontStyle: "italic" }}>Locked-by-Default Planner · Design/Favorites · g/oz</div>
+            </div>
+            <div style={{ display: "flex", gap: 8, alignItems: "center", flexWrap: "wrap" }}>
+              {statusMsg && <span style={{ background: "#F5EDD8", color: "#2C5F2E", padding: "4px 10px", borderRadius: 999, fontSize: 12 }}>{statusMsg}</span>}
+              <button style={S.btnOut} onClick={() => setUnit(u => u === "g" ? "oz" : "g")}>
+                Default: <b>{unit === "g" ? "Grams (g)" : "Ounces (oz)"}</b>
+              </button>
+            </div>
+          </div>
+
+          <div style={S.nav}>
+            {[
+              ["planner", "7-Day Planner"],
+              ["day", "Day Plan"],
+              ["builder", "Randomizer"],
+              ["design", "Design / Favorites"],
+              ["shopping", `Shopping (${shoppingList.length})`],
+              ["pantry", "Pantry & Macros"],
+            ].map(([id, label]) => (
+              <button key={id} style={S.navBtn(view === id)} onClick={() => setView(id)}>{label}</button>
+            ))}
+          </div>
+
+          <div style={{ padding: "0 14px" }}>
+            {view === "planner" && (
+              <>
+                <div style={{ ...S.card, display: "flex", flexWrap: "wrap", gap: 8, alignItems: "center" }}>
+                  <button style={S.btn("#8B6914")} onClick={applyRandomToAll}>🎲 Apply Random to All</button>
+                  <button style={S.btnOut} onClick={() => setAllLocks(true)}>🔒 Lock All</button>
+                  <button style={S.btnOut} onClick={() => setAllLocks(false)}>🔓 Unlock All</button>
+                  <button style={S.btnOut} onClick={() => {
+                    const rows = [["Day","Slot","Ingredient","Grams","Oz","Kcal","Protein_g","Carbs_g","Fat_g"]];
+                    DAYS.forEach(d => SLOTS.forEach(s => {
+                      mealToEntries(weekPlan[d]?.[s], s === "breakfast").forEach(({ item, grams }) => {
+                        const f = Number(grams || 0) / 100;
+                        const n = item.nutritionPer100g || {};
+                        rows.push([d, SLOT_LABELS[s], item.name, Math.round(grams), (grams/GRAMS_PER_OZ).toFixed(1), Math.round((n.kcal||0)*f), ((n.proteinG||0)*f).toFixed(1), ((n.carbsG||0)*f).toFixed(1), ((n.fatG||0)*f).toFixed(1)]);
+                      });
+                    }));
+                    downloadCSV("mediterranean-week.csv", rows);
+                  }}>⬇ Week CSV</button>
+                </div>
+
+                <div style={{ display: "grid", gridTemplateColumns: "repeat(auto-fit, minmax(145px, 1fr))", gap: 10, marginTop: 14 }}>
+                  {DAYS.map(day => {
+                    const dayTotals = SLOTS.reduce((acc, s) => {
+                      const t = calcNutrition(mealToEntries(weekPlan[day]?.[s], s === "breakfast"));
+                      acc.kcal += t.kcal; acc.proteinG += t.proteinG;
+                      return acc;
+                    }, { kcal: 0, proteinG: 0 });
+                    return (
+                      <div key={day} style={{ background: "#fff", borderRadius: 12, padding: 10, border: selectedDay === day ? "2px solid #2C5F2E" : "1px solid #E5D6BE" }}>
+                        <div style={{ display: "flex", justifyContent: "space-between", marginBottom: 6 }}>
+                          <b>{day}</b>
+                          <span style={{ fontSize: 11, color: "#8B7355" }}>{Math.round(dayTotals.kcal)} kcal</span>
+                        </div>
+                        {SLOTS.map(slot => {
+                          const meal = weekPlan[day]?.[slot];
+                          const isLocked = !!weekPlan[day]?.locked?.[slot];
+                          const active = selectedDay === day && selectedSlot === slot;
+                          const mainItem = slot === "breakfast" ? meal?.base : meal?.proteins;
+                          return (
+                            <div
+                              key={slot}
+                              onClick={() => { setSelectedDay(day); setSelectedSlot(slot); }}
+                              style={{
+                                padding: 7, borderRadius: 8, marginBottom: 6, cursor: "pointer",
+                                background: active ? "#EBF5EB" : "#FDF6EC",
+                                border: active ? "1.5px solid #2C5F2E" : "1px solid #E6D8C3",
+                              }}
+                            >
+                              <div style={{ display: "flex", justifyContent: "space-between", fontSize: 10, color: "#8B6914", textTransform: "uppercase" }}>
+                                <span>{SLOT_LABELS[slot]}</span>
+                                <button
+                                  onClick={(e) => {
+                                    e.stopPropagation();
+                                    setWeekPlan(prev => ({
+                                      ...prev,
+                                      [day]: { ...prev[day], locked: { ...(prev[day].locked || {}), [slot]: !isLocked } },
+                                    }));
+                                  }}
+                                  style={{ background: "none", border: "none", cursor: "pointer" }}
+                                >{isLocked ? "🔒" : "🔓"}</button>
+                              </div>
+                              <div style={{ fontSize: 12, marginTop: 2 }}>
+                                {meal ? `${mainItem?.emoji || "🍽"} ${mainItem?.name || "Meal"}` : <span style={{ color: "#999", fontStyle: "italic" }}>Empty</span>}
+                              </div>
+                            </div>
+                          );
+                        })}
+                      </div>
+                    );
+                  })}
+                </div>
+
+                <div style={S.card}>
+                  <div style={{ display: "flex", justifyContent: "space-between", flexWrap: "wrap", gap: 8 }}>
+                    <div style={{ display: "flex", alignItems: "center", gap: 8, flexWrap: "wrap" }}>
+                      <h3>Inspect & Tune: {selectedDay} — {SLOT_LABELS[selectedSlot]}</h3>
+                      <button style={{ ...S.btnOut, padding: "4px 10px", fontSize: 12 }} onClick={() => setView("day")}>Open {selectedDay} View →</button>
+                    </div>
+                    {selectedSlotMeal && (
+                      <div style={{ display: "flex", gap: 6 }}>
+                        <button style={S.btnOut} onClick={() => copyText(formatCronometerText(`${selectedDay} ${SLOT_LABELS[selectedSlot]}`, selectedSlotMeal, selectedSlotIsBfast, unit), "Cronometer breakdown")}>Copy Cronometer</button>
+                        <button style={S.btn("#8B6914")} onClick={() => {
+                          setWeekPlan(prev => ({
+                            ...prev,
+                            [selectedDay]: { ...prev[selectedDay], [selectedSlot]: selectedSlotIsBfast ? generateBfast() : generateBowl({}) },
+                          }));
+                        }}>🎲 Reroll Slot</button>
+                        <button style={S.btnOut} onClick={() => {
+                          setWeekPlan(prev => ({
+                            ...prev,
+                            [selectedDay]: { ...prev[selectedDay], [selectedSlot]: null },
+                          }));
+                          flash("Cleared slot");
+                        }}>Clear</button>
+                      </div>
+                    )}
+                  </div>
+                  {selectedSlotMeal ? (
+                    <>
+                      <NutritionBar totals={selectedSlotTotals} unit={unit} />
+                      <div style={{ marginTop: 10, display: "grid", gap: 6 }}>
+                        {mealToEntries(selectedSlotMeal, selectedSlotIsBfast).map(({ cat, item, grams }) => (
+                          <div key={`${cat}-${item.id}`} style={{ display: "flex", alignItems: "center", justifyContent: "space-between", padding: "6px 10px", background: "#FDF6EC", borderRadius: 8 }}>
+                            <span>{item.emoji} <b>{item.name}</b> <span style={{ fontSize: 11, color: "#8B7355" }}>({Math.round((item.nutritionPer100g.kcal * grams) / 100)} kcal)</span></span>
+                            <label style={{ fontSize: 12 }}>
+                              <input
+                                type="number"
+                                value={toInputQty(grams, unit)}
+                                min={0}
+                                step={unit === "oz" ? 0.5 : 5}
+                                onChange={(e) => {
+                                  const nextGrams = fromInputQty(e.target.value, unit);
+                                  setWeekPlan(prev => {
+                                    const next = cloneData(prev);
+                                    next[selectedDay][selectedSlot].grams = { ...(next[selectedDay][selectedSlot].grams || {}), [item.id]: nextGrams };
+                                    return next;
+                                  });
+                                }}
+                                style={{ width: 68, padding: "3px 6px", borderRadius: 6, border: "1px solid #C8A96E", marginRight: 4 }}
+                              />{unit}
+                            </label>
+                          </div>
+                        ))}
+                      </div>
+                    </>
+                  ) : (
+                    <div style={{ padding: 18, color: "#8B7355", fontStyle: "italic" }}>Slot is empty. Click "🎲 Reroll Slot", "Apply Random to All", or pick one from "Design / Favorites".</div>
+                  )}
+                </div>
+              </>
+            )}
+
+            {view === "day" && (() => {
+              const dayPlan = weekPlan[selectedDay] || { breakfast: null, lunch: null, dinner: null, locked: {} };
+              const dayTotals = SLOTS.reduce((acc, s) => {
+                const t = calcNutrition(mealToEntries(dayPlan[s], s === "breakfast"));
+                acc.grams += t.grams; acc.kcal += t.kcal; acc.proteinG += t.proteinG;
+                acc.carbsG += t.carbsG; acc.fatG += t.fatG; acc.fiberG += t.fiberG; acc.sodiumMg += t.sodiumMg;
+                return acc;
+              }, { grams:0, kcal:0, proteinG:0, carbsG:0, fatG:0, fiberG:0, sodiumMg:0 });
+              const copyDayForDailyWhy = () => {
+                const lines = SLOTS.map(s => {
+                  const meal = dayPlan[s];
+                  if (!meal) return `${SLOT_LABELS[s]}: (unplanned)`;
+                  const entries = mealToEntries(meal, s === "breakfast");
+                  const names = entries.slice(0, 4).map(e => e.item.name).join(" + ");
+                  return `${selectedDay} ${SLOT_LABELS[s]}: ${names}`;
+                });
+                copyText(lines.join("\n"), `${selectedDay} plan`);
+              };
+              const copyDayTotals = () => {
+                copyText(`kcal: ${Math.round(dayTotals.kcal)}, protein: ${dayTotals.proteinG.toFixed(1)}g, carbs: ${dayTotals.carbsG.toFixed(1)}g, fat: ${dayTotals.fatG.toFixed(1)}g`, `${selectedDay} totals`);
+              };
+              return (
+                <>
+                  <div style={S.card}>
+                    <div style={{ display: "flex", justifyContent: "space-between", flexWrap: "wrap", gap: 8, alignItems: "center" }}>
+                      <div style={{ display: "flex", gap: 4, flexWrap: "wrap" }}>
+                        {DAYS.map(d => (
+                          <button
+                            key={d}
+                            style={S.btn(selectedDay === d ? "#2C5F2E" : "#FDF6EC", selectedDay === d ? "#F5EDD8" : "#2C2416")}
+                            onClick={() => setSelectedDay(d)}
+                          >{d}</button>
+                        ))}
+                      </div>
+                      <div style={{ display: "flex", gap: 6, flexWrap: "wrap" }}>
+                        <button style={S.btnOut} onClick={copyDayForDailyWhy}>Copy Day Plan</button>
+                        <button style={S.btnOut} onClick={copyDayTotals}>Copy Totals</button>
+                        <button style={S.btn("#8B6914")} onClick={() => {
+                          setWeekPlan(prev => ({
+                            ...prev,
+                            [selectedDay]: {
+                              ...prev[selectedDay],
+                              breakfast: dayPlan.locked?.breakfast ? prev[selectedDay].breakfast : generateBfast(),
+                              lunch: dayPlan.locked?.lunch ? prev[selectedDay].lunch : generateBowl({}),
+                              dinner: dayPlan.locked?.dinner ? prev[selectedDay].dinner : generateBowl({}),
+                            },
+                          }));
+                          flash(`Rerolled unlocked meals for ${selectedDay}`);
+                        }}>🎲 Reroll Unlocked</button>
+                      </div>
+                    </div>
+                    <div style={{ marginTop: 10 }}>
+                      <div style={{ fontSize: 12, color: "#8B6914", textTransform: "uppercase" }}>{selectedDay} Daily Totals</div>
+                      <NutritionBar totals={dayTotals} unit={unit} />
+                    </div>
+                  </div>
+
+                  <div style={{ display: "grid", gap: 12, marginTop: 12 }}>
+                    {SLOTS.map(slot => {
+                      const meal = dayPlan[slot];
+                      const isBfast = slot === "breakfast";
+                      const isLocked = !!dayPlan.locked?.[slot];
+                      const totals = calcNutrition(mealToEntries(meal, isBfast));
+                      return (
+                        <div key={slot} style={S.card}>
+                          <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", flexWrap: "wrap", gap: 8 }}>
+                            <div style={{ display: "flex", alignItems: "center", gap: 8 }}>
+                              <h3 style={{ margin: 0 }}>{SLOT_LABELS[slot]}</h3>
+                              <button
+                                onClick={() => setWeekPlan(prev => ({
+                                  ...prev,
+                                  [selectedDay]: { ...prev[selectedDay], locked: { ...(prev[selectedDay].locked || {}), [slot]: !isLocked } },
+                                }))}
+                                style={{ background: "none", border: "none", cursor: "pointer", fontSize: 15 }}
+                                title={isLocked ? "Unlock slot" : "Lock slot"}
+                              >{isLocked ? "🔒" : "🔓"}</button>
+                            </div>
+                            <div style={{ display: "flex", gap: 6, flexWrap: "wrap" }}>
+                              <button style={S.btn("#8B6914")} onClick={() => {
+                                setWeekPlan(prev => ({
+                                  ...prev,
+                                  [selectedDay]: { ...prev[selectedDay], [slot]: isBfast ? generateBfast() : generateBowl({}) },
+                                }));
+                              }}>🎲 Reroll</button>
+                              <button style={S.btnOut} onClick={() => {
+                                setSelectedSlot(slot);
+                                setDesignIsBfast(isBfast);
+                                setView("design");
+                              }}>Design</button>
+                              {meal && (
+                                <button style={S.btnOut} onClick={() => {
+                                  setWeekPlan(prev => ({
+                                    ...prev,
+                                    [selectedDay]: { ...prev[selectedDay], [slot]: null },
+                                  }));
+                                  flash(`Cleared ${selectedDay} ${SLOT_LABELS[slot]}`);
+                                }}>Clear</button>
+                              )}
+                            </div>
+                          </div>
+
+                          {meal ? (
+                            <>
+                              <NutritionBar totals={totals} unit={unit} />
+                              <div style={{ marginTop: 10, display: "grid", gap: 6 }}>
+                                {mealToEntries(meal, isBfast).map(({ cat, item, grams }) => (
+                                  <div key={`${cat}-${item.id}`} style={{ display: "flex", alignItems: "center", justifyContent: "space-between", padding: "6px 10px", background: "#FDF6EC", borderRadius: 8 }}>
+                                    <span>{item.emoji} <b>{item.name}</b> <span style={{ fontSize: 11, color: "#8B7355" }}>({Math.round((item.nutritionPer100g.kcal * grams) / 100)} kcal)</span></span>
+                                    <label style={{ fontSize: 12, display: "flex", alignItems: "center", gap: 4 }}>
+                                      <input
+                                        type="number"
+                                        value={toInputQty(grams, itemUnit(item, unit))}
+                                        min={0}
+                                        step={itemUnit(item, unit) === "oz" ? 0.5 : 5}
+                                        onChange={(e) => {
+                                          const u = itemUnit(item, unit);
+                                          const nextGrams = fromInputQty(e.target.value, u);
+                                          setWeekPlan(prev => {
+                                            const next = cloneData(prev);
+                                            next[selectedDay][slot].grams = { ...(next[selectedDay][slot].grams || {}), [item.id]: nextGrams };
+                                            return next;
+                                          });
+                                        }}
+                                        style={{ width: 64, padding: "3px 6px", borderRadius: 6, border: "1px solid #C8A96E" }}
+                                      />
+                                      <button
+                                        onClick={() => {
+                                          const nextU = itemUnit(item, unit) === "g" ? "oz" : "g";
+                                          setIngredients(prev => {
+                                            const out = {};
+                                            Object.entries(prev).forEach(([k, arr]) => {
+                                              out[k] = arr.map(x => x.id === item.id ? { ...x, unit: nextU } : x);
+                                            });
+                                            return out;
+                                          });
+                                          setBreakfast(prev => {
+                                            const out = {};
+                                            Object.entries(prev).forEach(([k, arr]) => {
+                                              out[k] = arr.map(x => x.id === item.id ? { ...x, unit: nextU } : x);
+                                            });
+                                            return out;
+                                          });
+                                          setWeekPlan(prev => {
+                                            const next = cloneData(prev);
+                                            const m = next[selectedDay][slot];
+                                            if (!m) return next;
+                                            const finKey = isBfast ? "bfinishers" : "finishers";
+                                            const cats = isBfast ? BFAST_CATS : BOWL_CATS;
+                                            cats.forEach(c => { if (m[c]?.id === item.id) m[c].unit = nextU; });
+                                            if (m[finKey]) m[finKey] = m[finKey].map(f => f.id === item.id ? { ...f, unit: nextU } : f);
+                                            return next;
+                                          });
+                                        }}
+                                        style={{ padding: "2px 6px", borderRadius: 6, border: "1px solid #C8A96E", background: "#fff", cursor: "pointer", fontSize: 11 }}
+                                        title="Toggle g/oz for this ingredient"
+                                      >{itemUnit(item, unit)}</button>
+                                    </label>
+                                  </div>
+                                ))}
+                              </div>
+                            </>
+                          ) : (
+                            <div style={{ padding: 14, color: "#8B7355", fontStyle: "italic" }}>No meal planned yet. Click Reroll or Design.</div>
+                          )}
+                        </div>
+                      );
+                    })}
+                  </div>
+                </>
+              );
+            })()}
+
+            {view === "builder" && (
+              <div style={S.card}>
+                <div style={{ display: "flex", gap: 8, flexWrap: "wrap", marginBottom: 12 }}>
+                  <button style={S.btn(mode === "bowl" ? "#2C5F2E" : "#FDF6EC", mode === "bowl" ? "#F5EDD8" : "#2C2416")} onClick={() => setMode("bowl")}>🥣 Bowl</button>
+                  <button style={S.btn(mode === "breakfast" ? "#C8872E" : "#FDF6EC", mode === "breakfast" ? "#fff" : "#2C2416")} onClick={() => setMode("breakfast")}>🌅 Breakfast</button>
+                  {mode === "bowl" && (
+                    <select value={selectedCoast || ""} onChange={(e) => setSelectedCoast(e.target.value || null)} style={{ padding: "8px 10px", borderRadius: 8, border: "1.5px solid #C8A96E" }}>
+                      <option value="">All Coasts</option>
+                      {Object.entries(COASTS).map(([k, v]) => <option key={k} value={k}>{v.emoji} {v.label}</option>)}
+                    </select>
+                  )}
+                  <button style={S.btn()} onClick={() => mode === "bowl" ? setActiveBowl(generateBowl(locks)) : setActiveBfast(generateBfast())}>🎲 Randomize</button>
+                  <button style={S.btnOut} onClick={() => assignMealToSlot(currentMeal || (mode === "bowl" ? generateBowl(locks) : generateBfast()), mode === "breakfast", selectedDay, mode === "breakfast" ? "breakfast" : selectedSlot)}>
+                    ➕ Send to {selectedDay}
+                  </button>
+                </div>
+
+                {currentMeal ? (
+                  <>
+                    <NutritionBar totals={currentTotals} unit={unit} />
+                    <div style={{ marginTop: 12, display: "grid", gap: 8 }}>
+                      {mealToEntries(currentMeal, mode === "breakfast").map(({ cat, item, grams }) => (
+                        <div key={`${cat}-${item.id}`} style={{ display: "flex", justifyContent: "space-between", alignItems: "center", padding: 10, borderRadius: 10, background: "#FDF6EC" }}>
+                          <div>
+                            <b>{item.emoji} {item.name}</b>
+                            {item.favorite && <span style={{ marginLeft: 6 }}>⭐</span>}
+                            {GLOSSARY[item.id] && <button style={{ marginLeft: 8, background: "none", border: "none", cursor: "pointer" }} onClick={() => setGlossaryItem(item)}>ℹ️</button>}
+                          </div>
+                          <div style={{ display: "flex", gap: 8, alignItems: "center", fontSize: 12 }}>
+                            <span>{formatQty(grams, unit)}</span>
+                            {mode === "bowl" && BOWL_CATS.includes(cat) && (
+                              <button onClick={() => setLocks(l => ({ ...l, [cat]: l[cat] ? null : item }))} style={{ background: "none", border: "none", cursor: "pointer" }}>
+                                {locks[cat] ? "🔒" : "🔓"}
+                              </button>
+                            )}
+                          </div>
+                        </div>
+                      ))}
+                    </div>
+                    <div style={{ display: "flex", gap: 8, marginTop: 12, flexWrap: "wrap" }}>
+                      <button style={S.btnOut} onClick={() => copyText(formatCronometerText("Active Meal", currentMeal, mode === "breakfast", unit), "Cronometer breakdown")}>Copy Cronometer</button>
+                      <button style={S.btn("#8B6914")} onClick={() => {
+                        if (mode === "bowl") setSavedBowls(p => [{ id: Date.now(), meal: currentMeal }, ...p]);
+                        else setSavedBfasts(p => [{ id: Date.now(), meal: currentMeal }, ...p]);
+                        flash("Saved locally");
+                      }}>❤️ Save</button>
+                    </div>
+                  </>
+                ) : (
+                  <div style={{ padding: 24, color: "#8B7355", fontStyle: "italic" }}>Hit Randomize to build a bowl or breakfast.</div>
+                )}
+              </div>
+            )}
+
+            {view === "design" && (
+              <>
+                <div style={S.card}>
+                  <div style={{ display: "flex", justifyContent: "space-between", flexWrap: "wrap", gap: 8, marginBottom: 12 }}>
+                    <h3>Design a Meal</h3>
+                    <div style={{ display: "flex", gap: 8 }}>
+                      <button style={S.btn(!designIsBfast ? "#2C5F2E" : "#FDF6EC", !designIsBfast ? "#F5EDD8" : "#2C2416")} onClick={() => setDesignIsBfast(false)}>Bowl</button>
+                      <button style={S.btn(designIsBfast ? "#C8872E" : "#FDF6EC", designIsBfast ? "#fff" : "#2C2416")} onClick={() => setDesignIsBfast(true)}>Breakfast</button>
+                    </div>
+                  </div>
+                  <div style={{ display: "grid", gridTemplateColumns: "repeat(auto-fit, minmax(210px, 1fr))", gap: 10 }}>
+                    {(designIsBfast ? BFAST_CATS : BOWL_CATS).map(cat => {
+                      const pool = designIsBfast ? breakfast[cat] : ingredients[cat];
+                      return (
+                        <label key={cat} style={{ fontSize: 12 }}>
+                          <div style={{ color: "#8B6914", marginBottom: 4 }}>{CATEGORY_META[cat]?.label || cat}</div>
+                          <select
+                            value={designPick[cat]}
+                            onChange={(e) => setDesignPick(p => ({ ...p, [cat]: e.target.value }))}
+                            style={{ width: "100%", padding: 8, borderRadius: 8, border: "1px solid #C8A96E" }}
+                          >
+                            {pool.map(item => (
+                              <option key={item.id} value={item.id}>
+                                {item.favorite ? "⭐ " : ""}{item.emoji} {item.name} ({formatQty(item.defaultGrams, unit)})
+                              </option>
+                            ))}
+                          </select>
+                        </label>
+                      );
+                    })}
+                  </div>
+                  <div style={{ display: "flex", gap: 8, flexWrap: "wrap", marginTop: 14, alignItems: "center" }}>
+                    <select value={selectedDay} onChange={(e) => setSelectedDay(e.target.value)} style={{ padding: 8, borderRadius: 8, border: "1px solid #C8A96E" }}>
+                      {DAYS.map(d => <option key={d} value={d}>{d}</option>)}
+                    </select>
+                    {!designIsBfast && (
+                      <select value={selectedSlot === "breakfast" ? "lunch" : selectedSlot} onChange={(e) => setSelectedSlot(e.target.value)} style={{ padding: 8, borderRadius: 8, border: "1px solid #C8A96E" }}>
+                        <option value="lunch">Lunch Bowl</option>
+                        <option value="dinner">Dinner Bowl</option>
+                      </select>
+                    )}
+                    <button style={S.btn()} onClick={() => assignMealToSlot(buildDesignedMeal(), designIsBfast, selectedDay, selectedSlot)}>
+                      ➕ Assign Custom Meal
+                    </button>
+                  </div>
+                </div>
+
+                <div style={S.card}>
+                  <h3 style={{ marginBottom: 10 }}>Pull from Favorites ({favoriteItems.length})</h3>
+                  {favoriteItems.length === 0 ? (
+                    <div style={{ color: "#8B7355", fontStyle: "italic" }}>Star items with ⭐ in Pantry & Macros to pull them here quickly.</div>
+                  ) : (
+                    <div style={{ display: "grid", gridTemplateColumns: "repeat(auto-fill, minmax(220px, 1fr))", gap: 8 }}>
+                      {favoriteItems.map(({ pool, cat, item }) => (
+                        <div key={`${pool}-${cat}-${item.id}`} style={{ padding: 10, background: "#FDF6EC", borderRadius: 10, display: "flex", justifyContent: "space-between", alignItems: "center" }}>
+                          <div style={{ fontSize: 12 }}>
+                            <b>{item.emoji} {item.name}</b>
+                            <div style={{ color: "#8B7355" }}>{CATEGORY_META[cat]?.label || cat} · {formatQty(item.defaultGrams, unit)}</div>
+                          </div>
+                          <button
+                            style={S.btnOut}
+                            onClick={() => {
+                              if (pool === "bfast") {
+                                setDesignIsBfast(true);
+                                setDesignPick(p => ({ ...p, [cat]: item.id }));
+                              } else {
+                                setDesignIsBfast(false);
+                                setDesignPick(p => ({ ...p, [cat]: item.id }));
+                              }
+                              flash(`Loaded ${item.name} into Designer`);
+                            }}
+                          >Use</button>
+                        </div>
+                      ))}
+                    </div>
+                  )}
+                </div>
+              </>
+            )}
+
+            {view === "shopping" && (
+              <div style={S.card}>
+                <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", marginBottom: 10 }}>
+                  <h3>Consolidated Weekly Shopping List</h3>
+                  <button style={S.btnOut} onClick={() => copyText(shoppingList.filter(x => !onHand[x.item.id]).map(x => `- ${x.item.name} (${formatQty(x.grams, itemUnit(x.item, unit))})`).join("\n"), "shopping list")}>Copy List</button>
+                </div>
+                {shoppingList.length === 0 ? (
+                  <div style={{ color: "#8B7355", fontStyle: "italic" }}>No meals planned yet.</div>
+                ) : shoppingList.map(({ item, grams }) => (
+                  <label key={item.id} style={{ display: "flex", justifyContent: "space-between", padding: "8px 4px", borderBottom: "1px solid #F0E6D2", opacity: onHand[item.id] ? 0.5 : 1 }}>
+                    <span><input type="checkbox" checked={!!onHand[item.id]} onChange={() => setOnHand(p => ({ ...p, [item.id]: !p[item.id] }))} style={{ marginRight: 8 }} />{item.emoji} {item.name}</span>
+                    <b>{formatQty(grams, itemUnit(item, unit))}</b>
+                  </label>
+                ))}
+              </div>
+            )}
+
+            {view === "pantry" && (
+              <div style={S.card}>
+                <h3 style={{ marginBottom: 10 }}>Pantry Preferences & Default Quantities ({unit})</h3>
+                {Object.entries(ingredients).map(([cat, items]) => (
+                  <div key={cat} style={{ marginBottom: 14 }}>
+                    <div style={{ fontSize: 12, textTransform: "uppercase", color: "#8B6914", marginBottom: 6 }}>{CATEGORY_META[cat]?.label || cat}</div>
+                    <div style={{ display: "grid", gridTemplateColumns: "repeat(auto-fill, minmax(250px, 1fr))", gap: 8 }}>
+                      {items.map(item => (
+                        <div key={item.id} style={{ display: "flex", justifyContent: "space-between", alignItems: "center", padding: 8, background: "#FDF6EC", borderRadius: 8, fontSize: 12 }}>
+                          <span>{item.emoji} {item.name}</span>
+                          <div style={{ display: "flex", gap: 4, alignItems: "center" }}>
+                            <input
+                              type="number"
+                              value={toInputQty(item.defaultGrams, itemUnit(item, unit))}
+                              min={0}
+                              step={itemUnit(item, unit) === "oz" ? 0.5 : 5}
+                              onChange={(e) => {
+                                const g = fromInputQty(e.target.value, itemUnit(item, unit));
+                                setIngredients(prev => ({ ...prev, [cat]: prev[cat].map(x => x.id === item.id ? { ...x, defaultGrams: g } : x) }));
+                              }}
+                              style={{ width: 54, padding: "2px 4px", borderRadius: 6, border: "1px solid #C8A96E" }}
+                            />
+                            <button
+                              onClick={() => {
+                                const nextU = itemUnit(item, unit) === "g" ? "oz" : "g";
+                                setIngredients(prev => ({ ...prev, [cat]: prev[cat].map(x => x.id === item.id ? { ...x, unit: nextU } : x) }));
+                              }}
+                              style={{ padding: "2px 6px", borderRadius: 6, border: "1px solid #C8A96E", background: "#fff", cursor: "pointer", fontSize: 11 }}
+                              title="Toggle g/oz for this ingredient"
+                            >{itemUnit(item, unit)}</button>
+                            <button style={{ background: "none", border: "none", cursor: "pointer", opacity: item.favorite ? 1 : 0.35 }} onClick={() => setIngredients(prev => ({ ...prev, [cat]: prev[cat].map(x => x.id === item.id ? { ...x, favorite: !x.favorite } : x) }))}>⭐</button>
+                            <button style={{ background: "none", border: "none", cursor: "pointer", opacity: item.disliked ? 1 : 0.35 }} onClick={() => setIngredients(prev => ({ ...prev, [cat]: prev[cat].map(x => x.id === item.id ? { ...x, disliked: !x.disliked } : x) }))}>👎</button>
+                          </div>
+                        </div>
+                      ))}
+                    </div>
+                  </div>
+                ))}
+              </div>
+            )}
+          </div>
+
+          {glossaryItem && GLOSSARY[glossaryItem.id] && (
+            <div style={{ position: "fixed", inset: 0, background: "rgba(0,0,0,0.45)", display: "flex", alignItems: "center", justifyContent: "center", padding: 16 }} onClick={() => setGlossaryItem(null)}>
+              <div style={{ background: "#FDF6EC", borderRadius: 16, padding: 20, maxWidth: 380, width: "100%" }} onClick={(e) => e.stopPropagation()}>
+                <div style={{ display: "flex", justifyContent: "space-between", marginBottom: 10 }}>
+                  <b>{glossaryItem.emoji} {glossaryItem.name}</b>
+                  <button onClick={() => setGlossaryItem(null)} style={{ background: "none", border: "none", fontSize: 18, cursor: "pointer" }}>✕</button>
+                </div>
+                <p style={{ fontSize: 13, marginBottom: 8 }}><b>What:</b> {GLOSSARY[glossaryItem.id].what}</p>
+                <p style={{ fontSize: 13, marginBottom: 8 }}><b>Use:</b> {GLOSSARY[glossaryItem.id].use}</p>
+                <p style={{ fontSize: 13 }}><b>Find:</b> {GLOSSARY[glossaryItem.id].find}</p>
+              </div>
+            </div>
+          )}
+        </div>
+      );
+    }
+
+    const rootEl = document.getElementById("root");
+    rootEl.dataset.mounted = "1";
+    ReactDOM.createRoot(rootEl).render(<App />);
+  </script>
+</body>
+</html>

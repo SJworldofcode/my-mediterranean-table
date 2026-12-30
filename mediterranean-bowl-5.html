@@ -1,0 +1,865 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Mediterranean Table</title>
+  <script src="https://cdnjs.cloudflare.com/ajax/libs/react/18.2.0/umd/react.production.min.js"></script>
+  <script src="https://cdnjs.cloudflare.com/ajax/libs/react-dom/18.2.0/umd/react-dom.production.min.js"></script>
+  <script src="https://cdnjs.cloudflare.com/ajax/libs/babel-standalone/7.23.2/babel.min.js"></script>
+  <style>* { box-sizing: border-box; margin: 0; padding: 0; } body { background: #FDF6EC; }</style>
+</head>
+<body>
+  <div id="root"></div>
+  <script type="text/babel">
+    const { useState, useCallback } = React;
+
+    // ── COAST DEFINITIONS ────────────────────────────────────────────────────
+    const COASTS = {
+      N: { label:"North", countries:"Italy, Greece, Croatia, Albania", flavor:"Clean, bright, herb-forward. Olive oil, lemon, fresh oregano, simple seafood preparations.", color:"#2471A3", emoji:"🟦" },
+      E: { label:"East",  countries:"Lebanon, Israel, Syria, Turkey, Palestine", flavor:"Complex and aromatic. Za'atar, sumac, tahini, pomegranate, mezze culture. The most herb-spice layered coast.", color:"#1E8449", emoji:"🟩" },
+      S: { label:"South", countries:"Tunisia, Libya, Egypt, Algeria", flavor:"Bold and earthy. Harissa, cumin, caraway, preserved lemon. Spicier and more slow-cooked than the other coasts.", color:"#CA6F1E", emoji:"🟧" },
+      W: { label:"West",  countries:"Morocco, Spain, Southern France", flavor:"Sweet-savory complexity. Saffron, chermoula, romesco, almonds, ras el hanout. The most layered spice profiles.", color:"#922B21", emoji:"🟥" },
+      G: { label:"Global",countries:"Pan-Mediterranean", flavor:"Found across all coasts. The common thread that makes it Mediterranean.", color:"#B7950B", emoji:"🌍" },
+    };
+
+    // ── GLOSSARY ─────────────────────────────────────────────────────────────
+    const GLOSSARY = {
+      p1:  { what:"Boneless chicken breast or thigh grilled over high heat.", use:"Slice thin over grains. Marinate in lemon, olive oil, and oregano for 30 min first.", find:"Any grocery store." },
+      p3:  { what:"Deep-fried balls of ground chickpeas, herbs, garlic, and spices. Crispy outside, soft inside.", use:"Serve whole over a grain bowl or sliced in half. Pairs beautifully with tzatziki or hummus.", find:"Trader Joe's frozen section, Middle Eastern restaurants, or make from scratch." },
+      p4:  { what:"Small shellfish with a mild, sweet flavor. Very low in saturated fat.", use:"Sauté in olive oil and garlic for 3-4 minutes. Don't overcook.", find:"Any grocery store, fresh or frozen." },
+      p5:  { what:"Fatty fish rich in omega-3s. One of the most studied heart-healthy proteins.", use:"Grill or bake at 400F for 12-15 min. Finish with lemon and dill.", find:"Any grocery store. Wild-caught preferred." },
+      p6:  { what:"Legumes that are the backbone of Mediterranean cooking. High fiber, high protein, heart-healthy.", use:"Use canned (rinse well) or cook dried. Toss with olive oil, lemon, and cumin.", find:"Any grocery store, canned or dried." },
+      p7:  { what:"Cypriot cheese firm enough to grill without melting. Salty, squeaky, golden crust when cooked.", use:"Slice 1/2 inch thick, pan-fry in dry skillet 2-3 min per side. Eat immediately.", find:"Trader Joe's, Whole Foods, specialty grocers." },
+      p8:  { what:"Canned or fresh tuna. Versatile, mild, and protein-rich.", use:"Oil-packed canned tuna is best for bowls. Drain and flake over grains.", find:"Any grocery store. Look for pole-caught." },
+      p9:  { what:"Eggs hard-boiled and cooled. Appear in Nicoise salads and Mediterranean mezze spreads.", use:"Boil 10 min, cool in ice water, peel. Slice over bowl or serve halved.", find:"Any grocery store." },
+      p10: { what:"Small, oily fish packed in cans. One of the most nutrient-dense foods on earth.", use:"Drain from can, serve at room temperature on toast with lemon and capers. Wild Planet in EVOO is best for beginners.", find:"Most grocery stores. Wild Planet brand at Whole Foods or online." },
+      p11: { what:"Creamy white beans used heavily in Tuscan cooking. Mild, buttery, high in fiber.", use:"Use canned (rinsed). Toss with olive oil, rosemary, and garlic.", find:"Any grocery store, canned." },
+      g1:  { what:"Tiny steamed semolina pasta from North Africa. Cooks in 5 minutes.", use:"Pour boiling water or broth over, cover 5 min, fluff with fork.", find:"Any grocery store, pasta or international aisle." },
+      g2:  { what:"Small rice-shaped pasta. Greek staple.", use:"Cook 8-10 min in salted water. Works hot or cold.", find:"Any grocery store, pasta aisle." },
+      g3:  { what:"Ancient wheat grain from Italy. Chewy, nutty, very high in fiber.", use:"Simmer in salted water or broth 25-30 min until tender.", find:"Trader Joe's, Whole Foods, most grocery stores." },
+      g4:  { what:"Cracked wheat that's been parboiled — the grain used in tabbouleh.", use:"Pour boiling water over, cover 15-20 min.", find:"Middle Eastern markets, Whole Foods, Bob's Red Mill brand." },
+      g5:  { what:"Flatbread from the Middle East. Whole wheat versions are more nutritious.", use:"Warm in oven or dry skillet.", find:"Any grocery store." },
+      g6:  { what:"Whole grain rice. More fiber than white rice, lower glycemic index.", use:"Simmer 40-45 min in 2x water.", find:"Any grocery store." },
+      g7:  { what:"Legumes that double as a grain alternative. Extremely high in fiber and protein.", use:"Cook dried lentils 20-25 min (no soaking needed).", find:"Any grocery store." },
+      g8:  { what:"Roasted green wheat with a distinctive smoky flavor. Very popular in Levantine cooking.", use:"Simmer 20-25 min like rice.", find:"Middle Eastern markets, Whole Foods, online." },
+      g9:  { what:"South American grain widely adopted in Mediterranean-inspired cooking. Complete protein.", use:"Rinse well before cooking. Simmer 15 min in 2x water.", find:"Any grocery store." },
+      v1:  { what:"Bell peppers roasted until soft and slightly charred. Sweet and smoky.", use:"Roast whole at 450F until blackened, then peel. Or buy jarred.", find:"Any grocery store fresh. Jarred in olive oil at any store." },
+      v2:  { what:"Crisp, cool, high water content. A staple in Greek and Levantine cuisine.", use:"Slice or dice, add raw. Pairs well with feta, tomatoes, and olives.", find:"Any grocery store." },
+      v3:  { what:"Small tomatoes with concentrated sweetness.", use:"Halve and use raw, or roast at 400F for 20 min until burst.", find:"Any grocery store." },
+      v4:  { what:"Brine-cured olives from Greece. Intensely savory, rich in healthy fats.", use:"Pit and halve for bowls. Don't cook — add raw.", find:"Olive bar at most grocery stores, or jarred." },
+      v5:  { what:"Eggplant roasted until completely soft and slightly smoky.", use:"Halve, brush with olive oil, roast cut-side down at 425F for 25-30 min.", find:"Any grocery store." },
+      v6:  { what:"The edible heart of the artichoke plant. Earthy, slightly nutty.", use:"Canned or jarred. Drain well and quarter before adding to bowls.", find:"Any grocery store, canned or jarred." },
+      v7:  { what:"Leafy green that wilts dramatically when cooked. High in iron and antioxidants.", use:"Use raw or wilt briefly in olive oil and garlic for 1-2 min.", find:"Any grocery store." },
+      v8:  { what:"Adds sharpness and crunch. Used extensively across Mediterranean cuisines.", use:"Slice thin raw. Soak in cold water 10 min to mellow the sharpness.", find:"Any grocery store." },
+      v9:  { what:"Summer squash that grills and roasts beautifully. Common in Italian and Greek cooking.", use:"Slice and grill, or roast at 425F until golden.", find:"Any grocery store." },
+      v10: { what:"Tomatoes dried to concentrate their flavor. Intensely sweet and savory.", use:"Oil-packed are best. Chop and add to bowls. A little goes a long way.", find:"Any grocery store, jarred in oil." },
+      v11: { what:"Roasted beets have an earthy sweetness common in Greek and Middle Eastern mezze.", use:"Wrap whole in foil and roast at 400F for 45-60 min. Or buy pre-cooked.", find:"Any grocery store. Love Beets brand pre-cooked at most stores." },
+      v12: { what:"Anise-flavored vegetable. Common in Southern Italian and Moroccan cooking.", use:"Slice thin raw, or roast at 400F until caramelized.", find:"Most grocery stores, usually near celery." },
+      v13: { what:"Flower buds pickled in brine. Intensely salty and tangy.", use:"Rinse before using. Pairs especially well with fish and lemon.", find:"Any grocery store, condiment aisle near olives." },
+      s1:  { what:"Greek sauce of strained yogurt, cucumber, garlic, and dill. Cool and tangy.", use:"Serve cold. Great with falafel, grilled chicken, or roasted vegetables.", find:"Most grocery stores or easy to make fresh." },
+      s2:  { what:"Pureed chickpeas with tahini, lemon, and garlic. One of the great Mediterranean staples.", use:"Use as a base layer or sauce. Drizzle with olive oil.", find:"Any grocery store. Cedar's and Ithaca are better than Sabra." },
+      s3:  { what:"North African chili paste made from roasted red peppers and spices. Smoky and spicy.", use:"Use as a condiment or mix with olive oil as a marinade. Use sparingly.", find:"Most grocery stores, international aisle. Mina brand is widely available." },
+      s4:  { what:"Tahini thinned with lemon juice, garlic, and water. Nutty and bright.", use:"Whisk tahini with equal parts lemon juice, a garlic clove, and water until pourable.", find:"Make it fresh — tahini at any grocery store." },
+      s5:  { what:"North African herb sauce of cilantro, parsley, garlic, cumin, lemon, and olive oil.", use:"Blend all ingredients. Excellent on fish, chicken, or roasted vegetables.", find:"Middle Eastern or specialty grocery stores. Easy to make fresh." },
+      s6:  { what:"Extra virgin olive oil mixed with za'atar spice blend.", use:"Mix 2 parts olive oil with 1 part za'atar. Drizzle over bowls or dip bread.", find:"Za'atar at Middle Eastern markets or Whole Foods. Mix fresh." },
+      s7:  { what:"Spanish sauce of roasted red peppers, almonds, garlic, and olive oil. Rich and smoky.", use:"Blend roasted peppers, almonds, garlic, olive oil, and a splash of sherry vinegar.", find:"Some grocery stores carry jarred versions. Trader Joe's sometimes has it." },
+      s8:  { what:"Greek garlic sauce made from potatoes, olive oil, and lots of garlic. Intensely flavored.", use:"Serve at room temperature. Especially good with fried or baked fish.", find:"Greek restaurants or specialty markets. Easy to make at home." },
+      s9:  { what:"Levantine dip of roasted eggplant, tahini, lemon, and garlic. Smoky and rich.", use:"Use as a base layer or dip. Drizzle with olive oil and paprika.", find:"Most grocery stores near hummus. Ithaca and Cedar's make good versions." },
+      s10: { what:"Ligurian sauce of fresh basil, pine nuts, parmesan, garlic, and olive oil.", use:"Toss with warm pasta or grains, or drizzle over grilled chicken. Don't heat it.", find:"Any grocery store refrigerated section. Fresh is far better than jarred." },
+      f1:  { what:"Ground dried sumac berries. Deep burgundy-red with a tart, lemony, slightly fruity flavor.", use:"Sprinkle over finished dishes — fish, hummus, salads, eggs.", find:"Middle Eastern markets, Whole Foods, or online." },
+      f2:  { what:"Middle Eastern spice blend of thyme, sesame seeds, sumac, and salt. Earthy and tangy.", use:"Mix with olive oil as a dip. Sprinkle over labneh, hummus, or grilled chicken.", find:"Trader Joe's, Whole Foods, Middle Eastern markets." },
+      f3:  { what:"Fresh lemon juice squeezed just before serving. The most important finishing element in Mediterranean cooking.", use:"Always squeeze at the end, never during cooking. Brightens every flavor.", find:"Any grocery store. Always use fresh, never bottled." },
+      f4:  { what:"High quality extra virgin olive oil used as a finishing drizzle.", use:"Drizzle over the finished bowl right before eating.", find:"Any grocery store. California Olive Ranch is widely available and excellent." },
+      f5:  { what:"Fresh mint adds a cool, bright note used throughout Greek, Lebanese, and Moroccan cooking.", use:"Tear leaves and scatter over finished bowl.", find:"Any grocery store produce section." },
+      f6:  { what:"Fresh flat-leaf parsley is the most widely used fresh herb across the Mediterranean.", use:"Chop and scatter generously over finished dishes.", find:"Any grocery store produce section. Flat-leaf has more flavor than curly." },
+      f7:  { what:"Pickled flower buds with an intense salty-tangy flavor.", use:"Rinse before using. Scatter whole over fish, salads, or grain bowls.", find:"Any grocery store condiment aisle." },
+      f8:  { what:"Pine nuts toasted until golden. Rich, buttery, slightly resinous.", use:"Toast dry in a skillet 3-4 min, shaking constantly — they burn fast.", find:"Any grocery store, baking aisle or bulk section." },
+      f9:  { what:"Jewel-like seeds from the pomegranate. Sweet-tart, crunchy, visually stunning.", use:"Scatter over finished bowls for bursts of sweetness and crunch.", find:"Most grocery stores fresh in season, or Trader Joe's sells seeds year-round." },
+      f10: { what:"Large flaky salt crystals. Adds crunch and bursts of saltiness.", use:"Pinch and sprinkle over finished bowl just before eating. Maldon is the classic brand.", find:"Any grocery store or specialty food store." },
+      f11: { what:"Mild, fruity red pepper from Syria. Less heat than chili flakes, more depth.", use:"Sprinkle over eggs, fish, hummus, or any finished dish.", find:"Middle Eastern markets, Whole Foods, or online." },
+      f12: { what:"Fresh dill has a delicate, anise-like flavor used extensively in Greek cooking.", use:"Scatter over fish, tzatziki, cucumber salads, or egg dishes. Add at the very end.", find:"Any grocery store produce section." },
+      b1:  { what:"Thick, strained yogurt with a creamy, tangy flavor. Much higher in protein than regular yogurt.", use:"Use as a base. Top with honey, walnuts, and fresh fruit. Full-fat version is richer.", find:"Any grocery store. Fage, Chobani, or Stonyfield are reliable brands." },
+      b2:  { what:"Yogurt strained until thick and spreadable — like a fresh cheese. Tangy and rich.", use:"Spread on toast or flatbread, drizzle with olive oil and za'atar.", find:"Middle Eastern markets and some Whole Foods. Or strain Greek yogurt overnight." },
+      b3:  { what:"Eggs beaten and cooked slowly in butter or olive oil over low heat until just set.", use:"Cook low and slow. Remove from heat while still slightly wet. Season at the end.", find:"Any grocery store. Pasture-raised eggs have a richer yolk." },
+      b4:  { what:"Eggs boiled to a runny-yolk consistency.", use:"Boil 6-7 min for jammy yolk. Cool in ice water and peel.", find:"Any grocery store." },
+      b5:  { what:"Eggs poached directly in a spiced tomato and pepper sauce. One of the most famous Mediterranean breakfast dishes.", use:"Make the tomato sauce first with peppers, onion, and harissa. Crack eggs in and cover until whites are set.", find:"Make fresh — all ingredients at any grocery store." },
+      b6:  { what:"A classic Greek and Levantine breakfast spread of crumbled feta with ripe tomatoes and olive oil.", use:"Slice tomatoes, crumble feta over, drizzle generously with olive oil, add dried oregano.", find:"All ingredients at any grocery store." },
+      fr1: { what:"Any mix of fresh berries. High in antioxidants.", use:"Use raw on yogurt or labneh. A light drizzle of honey elevates them.", find:"Any grocery store, fresh or frozen." },
+      fr2: { what:"Fresh figs are one of the great Mediterranean fruits. Sweet, jammy, slightly honeyed.", use:"Halve and place cut-side up on yogurt or toast. Pair with honey and walnuts.", find:"Seasonal at specialty grocers. Dried figs year-round anywhere." },
+      fr3: { what:"Tart, jewel-like seeds bursting with juice. Persian and Levantine staple.", use:"Scatter generously over yogurt or labneh.", find:"Whole pomegranates in season, or pre-packaged seeds at Trader Joe's year-round." },
+      fr4: { what:"Fresh orange segments or slices. A classic alongside any Mediterranean breakfast.", use:"Peel and slice or segment. A sprinkle of cinnamon and honey makes it special.", find:"Any grocery store." },
+      fr5: { what:"Honeydew, cantaloupe, or watermelon. Refreshing and hydrating.", use:"Slice and serve cold. Pairs surprisingly well with feta.", find:"Any grocery store, seasonal." },
+      fr6: { what:"One of the oldest cultivated fruits in the Mediterranean. Intensely sweet with a caramel-like richness.", use:"Serve 2-3 whole dates alongside yogurt. Medjool dates are the gold standard.", find:"Any grocery store. Medjool dates near produce or in bulk section." },
+      t1:  { what:"The nut of the walnut tree. Rich in omega-3 fatty acids.", use:"Roughly chop and scatter over yogurt with honey. Toast lightly for deeper flavor.", find:"Any grocery store." },
+      t2:  { what:"Mild, versatile tree nut. Common in Mediterranean baking.", use:"Use sliced or slivered over yogurt. Toast in dry pan until golden.", find:"Any grocery store." },
+      t3:  { what:"Raw honey is a natural sweetener. Wildflower and thyme honey are especially common in Greece.", use:"Drizzle over yogurt, labneh, or fresh fruit. A small amount goes a long way.", find:"Any grocery store. Greek thyme honey at specialty stores or online." },
+      t4:  { what:"Toasted oats mixed with nuts, seeds, and a little sweetener.", use:"Sprinkle over yogurt for crunch. Use sparingly — it adds sugar.", find:"Any grocery store." },
+      t5:  { what:"Small seeds from the Mediterranean stone pine. Rich and buttery.", use:"Toast dry in a skillet 2-3 min. Scatter over yogurt or savory breakfast plates.", find:"Any grocery store, baking aisle." },
+      t6:  { what:"Edible seeds from pumpkins. Nutty flavor, high in zinc and magnesium.", use:"Use raw or toasted over yogurt.", find:"Any grocery store, bulk or baking aisle." },
+      t7:  { what:"Olive oil mixed with za'atar — the defining flavor of a Levantine breakfast.", use:"Mix 2 parts olive oil to 1 part za'atar. Drizzle over labneh on toast or dip warm pita.", find:"Za'atar at Whole Foods, Trader Joe's, or Middle Eastern markets." },
+      br1: { what:"Bread made with sourdough starter. Tangy, chewy, lower glycemic than commercial bread.", use:"Toast well. Holds up to toppings like labneh and olive oil.", find:"Any good bakery or grocery store bakery section." },
+      br2: { what:"Whole wheat flatbread from the Middle East. Versatile and light.", use:"Warm in dry skillet or oven. Tear and use to scoop labneh and hummus.", find:"Any grocery store." },
+      br3: { what:"Leavened Italian bread baked in olive oil. Thick, chewy, slightly crispy crust.", use:"Toast slices for a sturdy base. Excellent with olive oil and tomato.", find:"Most bakeries and grocery store bakeries." },
+      br4: { what:"Thin, crispy flatbread from the Caucasus and Middle East. Unleavened and very light.", use:"Use as a crispy alternative to toast. Spread with labneh or hummus.", find:"Middle Eastern markets, some Whole Foods." },
+      bf1: { what:"Fresh mint adds brightness to both sweet and savory breakfast plates.", use:"Tear leaves and scatter over yogurt, fruit, or egg dishes.", find:"Any grocery store produce section." },
+      bf2: { what:"Ground cinnamon adds warmth without sugar. Common in Turkish, Moroccan, and Greek cooking.", use:"Dust lightly over yogurt, fruit, or oatmeal. Pairs well with figs, dates, and honey.", find:"Any grocery store." },
+      bf3: { what:"Large crystal salt used as a finishing touch.", use:"Pinch over savory egg dishes or labneh toast.", find:"Any grocery store. Maldon brand is widely available." },
+      bf4: { what:"Ground dried sumac berries. Tart and lemony.", use:"Sprinkle over eggs, labneh, or savory breakfast plates.", find:"Middle Eastern markets, Whole Foods, or online." },
+      bf5: { what:"Mild fruity red pepper from Syria. Adds gentle warmth and color.", use:"Sprinkle over eggs, labneh, or hummus.", find:"Middle Eastern markets, Whole Foods, or online." },
+      bf6: { what:"Fresh dill used in Greek egg dishes and yogurt preparations.", use:"Scatter over scrambled eggs or soft boiled eggs. Chop finely.", find:"Any grocery store produce section." },
+    };
+
+    // ── COAST ASSIGNMENTS ─────────────────────────────────────────────────────
+    // G=global, N=north, E=east, S=south, W=west
+    const COAST_MAP = {
+      p1:"G", p3:"E", p4:"G", p5:"N", p6:"G", p7:"N", p8:"G", p9:"G", p10:"N", p11:"N",
+      g1:"S", g2:"N", g3:"N", g4:"E", g5:"E", g6:"G", g7:"G", g8:"E", g9:"G",
+      v1:"G", v2:"G", v3:"G", v4:"N", v5:"G", v6:"N", v7:"G", v8:"G", v9:"N", v10:"N", v11:"E", v12:"W", v13:"G",
+      s1:"N", s2:"E", s3:"S", s4:"E", s5:"W", s6:"E", s7:"W", s8:"N", s9:"E", s10:"N",
+      f1:"E", f2:"E", f3:"G", f4:"G", f5:"G", f6:"G", f7:"G", f8:"G", f9:"E", f10:"G", f11:"E", f12:"N",
+      // breakfast
+      b1:"N", b2:"E", b3:"G", b4:"G", b5:"S", b6:"N",
+      fr1:"G", fr2:"W", fr3:"E", fr4:"G", fr5:"G", fr6:"E",
+      t1:"G", t2:"G", t3:"G", t4:"G", t5:"G", t6:"G", t7:"E",
+      br1:"N", br2:"E", br3:"N", br4:"E",
+      bf1:"G", bf2:"W", bf3:"G", bf4:"E", bf5:"E", bf6:"N",
+    };
+
+    // ── BOWL INGREDIENTS ──────────────────────────────────────────────────────
+    const INITIAL_INGREDIENTS = {
+      proteins: [
+        { id:"p1",  name:"Grilled Chicken",  emoji:"🍗", heart:false },
+        { id:"p3",  name:"Falafel",          emoji:"🟤", heart:true  },
+        { id:"p4",  name:"Shrimp",           emoji:"🦐", heart:true  },
+        { id:"p5",  name:"Salmon",           emoji:"🐟", heart:true  },
+        { id:"p6",  name:"Chickpeas",        emoji:"🫘", heart:true  },
+        { id:"p7",  name:"Halloumi",         emoji:"🧀", heart:false },
+        { id:"p8",  name:"Tuna",             emoji:"🐠", heart:true  },
+        { id:"p9",  name:"Hard Boiled Egg",  emoji:"🥚", heart:true  },
+        { id:"p10", name:"Sardines",         emoji:"🐟", heart:true  },
+        { id:"p11", name:"White Beans",      emoji:"🫘", heart:true  },
+      ],
+      grains: [
+        { id:"g1", name:"Couscous",     emoji:"🌾", heart:false },
+        { id:"g2", name:"Orzo",         emoji:"🍚", heart:false },
+        { id:"g3", name:"Farro",        emoji:"🌿", heart:true  },
+        { id:"g4", name:"Bulgur Wheat", emoji:"🌾", heart:true  },
+        { id:"g5", name:"Pita",         emoji:"🫓", heart:false },
+        { id:"g6", name:"Brown Rice",   emoji:"🍚", heart:true  },
+        { id:"g7", name:"Lentils",      emoji:"🫘", heart:true  },
+        { id:"g8", name:"Freekeh",      emoji:"🌿", heart:true  },
+        { id:"g9", name:"Quinoa",       emoji:"🌾", heart:false },
+      ],
+      veggies: [
+        { id:"v1",  name:"Roasted Peppers",   emoji:"🫑", heart:true },
+        { id:"v2",  name:"Cucumber",          emoji:"🥒", heart:true },
+        { id:"v3",  name:"Cherry Tomatoes",   emoji:"🍅", heart:true },
+        { id:"v4",  name:"Kalamata Olives",   emoji:"🫒", heart:true },
+        { id:"v5",  name:"Roasted Eggplant",  emoji:"🍆", heart:true },
+        { id:"v6",  name:"Artichoke Hearts",  emoji:"🌿", heart:true },
+        { id:"v7",  name:"Spinach",           emoji:"🥬", heart:true },
+        { id:"v8",  name:"Red Onion",         emoji:"🧅", heart:true },
+        { id:"v9",  name:"Zucchini",          emoji:"🥬", heart:true },
+        { id:"v10", name:"Sun-Dried Tomatoes",emoji:"🍅", heart:true },
+        { id:"v11", name:"Roasted Beets",     emoji:"🟣", heart:true },
+        { id:"v12", name:"Fennel",            emoji:"🌿", heart:true },
+        { id:"v13", name:"Capers",            emoji:"🟢", heart:true },
+      ],
+      sauces: [
+        { id:"s1",  name:"Tzatziki",             emoji:"🥣", heart:false },
+        { id:"s2",  name:"Hummus",               emoji:"🫙", heart:true  },
+        { id:"s3",  name:"Harissa",              emoji:"🌶️", heart:true  },
+        { id:"s4",  name:"Lemon Tahini",         emoji:"🍋", heart:true  },
+        { id:"s5",  name:"Chermoula",            emoji:"🌿", heart:true  },
+        { id:"s6",  name:"Olive Oil and Zaatar", emoji:"🫒", heart:true  },
+        { id:"s7",  name:"Romesco",              emoji:"🫙", heart:true  },
+        { id:"s8",  name:"Skordalia",            emoji:"🧄", heart:true  },
+        { id:"s9",  name:"Baba Ganoush",         emoji:"🍆", heart:true  },
+        { id:"s10", name:"Pesto",                emoji:"🌿", heart:true  },
+      ],
+      finishers: [
+        { id:"f1",  name:"Sumac",            emoji:"🟤", heart:true  },
+        { id:"f2",  name:"Za'atar",          emoji:"🌿", heart:true  },
+        { id:"f3",  name:"Fresh Lemon",      emoji:"🍋", heart:true  },
+        { id:"f4",  name:"Good Olive Oil",   emoji:"🫒", heart:true  },
+        { id:"f5",  name:"Fresh Mint",       emoji:"🌿", heart:true  },
+        { id:"f6",  name:"Fresh Parsley",    emoji:"🌿", heart:true  },
+        { id:"f7",  name:"Capers",           emoji:"🟢", heart:true  },
+        { id:"f8",  name:"Toasted Pine Nuts",emoji:"🌰", heart:true  },
+        { id:"f9",  name:"Pomegranate Seeds",emoji:"🔴", heart:true  },
+        { id:"f10", name:"Flaky Sea Salt",   emoji:"🧂", heart:false },
+        { id:"f11", name:"Aleppo Pepper",    emoji:"🌶️", heart:true  },
+        { id:"f12", name:"Fresh Dill",       emoji:"🌿", heart:true  },
+      ],
+    };
+
+    // ── BREAKFAST INGREDIENTS ─────────────────────────────────────────────────
+    const INITIAL_BREAKFAST = {
+      base: [
+        { id:"b1", name:"Greek Yogurt",      emoji:"🥛", heart:true  },
+        { id:"b2", name:"Labneh",            emoji:"🫙", heart:true  },
+        { id:"b3", name:"Scrambled Eggs",    emoji:"🍳", heart:true  },
+        { id:"b4", name:"Soft Boiled Eggs",  emoji:"🥚", heart:true  },
+        { id:"b5", name:"Shakshuka",         emoji:"🍅", heart:true  },
+        { id:"b6", name:"Feta and Tomatoes", emoji:"🧀", heart:false },
+      ],
+      fruit: [
+        { id:"fr1", name:"Fresh Berries",      emoji:"🫐", heart:true },
+        { id:"fr2", name:"Sliced Figs",        emoji:"🟣", heart:true },
+        { id:"fr3", name:"Pomegranate Seeds",  emoji:"🔴", heart:true },
+        { id:"fr4", name:"Sliced Orange",      emoji:"🍊", heart:true },
+        { id:"fr5", name:"Melon",              emoji:"🍈", heart:true },
+        { id:"fr6", name:"Dates",              emoji:"🟤", heart:true },
+      ],
+      toppings: [
+        { id:"t1", name:"Walnuts",             emoji:"🌰", heart:true  },
+        { id:"t2", name:"Almonds",             emoji:"🌰", heart:true  },
+        { id:"t3", name:"Honey",               emoji:"🍯", heart:true  },
+        { id:"t4", name:"Granola",             emoji:"🌾", heart:false },
+        { id:"t5", name:"Pine Nuts",           emoji:"🌰", heart:true  },
+        { id:"t6", name:"Pumpkin Seeds",       emoji:"🟢", heart:true  },
+        { id:"t7", name:"Olive Oil and Zaatar",emoji:"🫒", heart:true  },
+      ],
+      bread: [
+        { id:"br1", name:"Sourdough Toast",    emoji:"🍞", heart:false },
+        { id:"br2", name:"Whole Wheat Pita",   emoji:"🫓", heart:true  },
+        { id:"br3", name:"Focaccia",           emoji:"🍞", heart:false },
+        { id:"br4", name:"Lavash",             emoji:"🫓", heart:true  },
+      ],
+      bfinishers: [
+        { id:"bf1", name:"Fresh Mint",         emoji:"🌿", heart:true  },
+        { id:"bf2", name:"Cinnamon",           emoji:"🟤", heart:true  },
+        { id:"bf3", name:"Flaky Sea Salt",     emoji:"🧂", heart:false },
+        { id:"bf4", name:"Sumac",              emoji:"🟤", heart:true  },
+        { id:"bf5", name:"Aleppo Pepper",      emoji:"🌶️", heart:true  },
+        { id:"bf6", name:"Fresh Dill",         emoji:"🌿", heart:true  },
+      ],
+    };
+
+    const CATEGORY_META = {
+      proteins:  { label:"Protein",         portion:25, color:"#C0392B" },
+      grains:    { label:"Grain",           portion:25, color:"#E67E22" },
+      veggies:   { label:"Veggies",         portion:30, color:"#27AE60" },
+      sauces:    { label:"Sauce",           portion:20, color:"#2980B9" },
+      finishers: { label:"Finishing Touch", portion:0,  color:"#8E44AD" },
+    };
+
+    const BREAKFAST_META = {
+      base:      { label:"Base",           color:"#C0392B" },
+      fruit:     { label:"Fruit",          color:"#E67E22" },
+      toppings:  { label:"Toppings",       color:"#27AE60" },
+      bread:     { label:"Bread",          color:"#8B6914" },
+      bfinishers:{ label:"Finishing Touch",color:"#8E44AD" },
+    };
+
+    const BOWL_CATS  = ["proteins","grains","veggies","sauces"];
+    const BFAST_CATS = ["base","fruit","toppings","bread"];
+
+    function getCoast(id) { return COAST_MAP[id] || "G"; }
+
+    function inCoast(item, selectedCoast) {
+      if (!selectedCoast) return true;
+      const c = getCoast(item.id);
+      return c === "G" || c === selectedCoast;
+    }
+
+    function isBadPair(bowl, badPairs) {
+      const ids=[...BOWL_CATS.map(c=>bowl[c]),...(bowl.finishers||[])].filter(Boolean).map(i=>i.id);
+      return badPairs.some(p=>ids.includes(p.a.id)&&ids.includes(p.b.id));
+    }
+
+    function weightedPick(items, favorites, locked) {
+      if(locked) return locked;
+      const weighted=items.flatMap(item=>favorites.has(item.id)?[item,item,item]:[item]);
+      return weighted.length ? weighted[Math.floor(Math.random()*weighted.length)] : items[0];
+    }
+
+    function weightedPickMultiple(items, favorites, count=2) {
+      const pool=[...items],result=[];
+      for(let i=0;i<count&&pool.length>0;i++){
+        const weighted=pool.flatMap(item=>favorites.has(item.id)?[item,item,item]:[item]);
+        if(!weighted.length) break;
+        const pick=weighted[Math.floor(Math.random()*weighted.length)];
+        result.push(pick);
+        pool.splice(pool.findIndex(x=>x.id===pick.id),1);
+      }
+      return result;
+    }
+
+    function copyToClipboard(text) {
+      if(navigator.clipboard&&navigator.clipboard.writeText)
+        return navigator.clipboard.writeText(text).catch(()=>fallbackCopy(text));
+      return fallbackCopy(text);
+    }
+    function fallbackCopy(text) {
+      const ta=document.createElement("textarea");
+      ta.value=text;ta.style.position="fixed";ta.style.opacity="0";
+      document.body.appendChild(ta);ta.focus();ta.select();
+      try{document.execCommand("copy");}catch(e){}
+      document.body.removeChild(ta);return Promise.resolve();
+    }
+
+    function BowlDonut({bowl}) {
+      const cats=BOWL_CATS,portions=cats.map(c=>CATEGORY_META[c].portion),colors=cats.map(c=>CATEGORY_META[c].color);
+      const total=portions.reduce((a,b)=>a+b,0);
+      const r=54,cx=90,cy=90,stroke=28,circ=2*Math.PI*r;
+      let cum=0;
+      const slices=portions.map((p,i)=>{
+        const pct=p/total,dash=pct*circ,gap=circ-dash,off=circ-cum*circ;cum+=pct;
+        return <circle key={i} cx={cx} cy={cy} r={r} fill="none" stroke={colors[i]} strokeWidth={stroke} strokeDasharray={`${dash} ${gap}`} strokeDashoffset={off}/>;
+      });
+      return(
+        <svg width={180} height={180} style={{transform:"rotate(-90deg)",flexShrink:0}}>
+          <circle cx={cx} cy={cy} r={r} fill="none" stroke="#F0EBE3" strokeWidth={stroke}/>
+          {slices}
+        </svg>
+      );
+    }
+
+    function CoastDot({id, onClick}) {
+      const coast = COASTS[getCoast(id)];
+      if(!coast) return null;
+      return(
+        <span
+          onClick={e=>{e.stopPropagation();onClick&&onClick(coast);}}
+          title={`${coast.label}: ${coast.flavor}`}
+          style={{display:"inline-block",width:10,height:10,borderRadius:"50%",background:coast.color,cursor:"pointer",flexShrink:0,marginRight:2}}
+        />
+      );
+    }
+
+    function CoastTooltip({coast, onClose}) {
+      if(!coast) return null;
+      return(
+        <div style={{position:"fixed",inset:0,background:"rgba(0,0,0,0.4)",zIndex:999,display:"flex",alignItems:"center",justifyContent:"center",padding:20}} onClick={onClose}>
+          <div style={{background:"#FDF6EC",borderRadius:16,padding:20,maxWidth:320,width:"100%",boxShadow:"0 4px 24px rgba(0,0,0,0.2)"}} onClick={e=>e.stopPropagation()}>
+            <div style={{display:"flex",alignItems:"center",gap:10,marginBottom:12}}>
+              <div style={{width:16,height:16,borderRadius:"50%",background:COASTS[coast]?.color,flexShrink:0}}/>
+              <div style={{fontWeight:"bold",fontSize:17}}>{COASTS[coast]?.label} Coast</div>
+              <button onClick={onClose} style={{marginLeft:"auto",background:"none",border:"none",fontSize:20,cursor:"pointer",color:"#888"}}>✕</button>
+            </div>
+            <div style={{fontSize:12,color:"#8B7355",marginBottom:8,fontStyle:"italic"}}>{COASTS[coast]?.countries}</div>
+            <div style={{fontSize:14,lineHeight:1.6,color:"#2C2416"}}>{COASTS[coast]?.flavor}</div>
+          </div>
+        </div>
+      );
+    }
+
+    function GlossaryModal({item,onClose}) {
+      const entry=GLOSSARY[item.id];
+      if(!entry) return null;
+      const coast=getCoast(item.id);
+      return(
+        <div style={{position:"fixed",inset:0,background:"rgba(0,0,0,0.5)",zIndex:1000,display:"flex",alignItems:"flex-end"}} onClick={onClose}>
+          <div style={{background:"#FDF6EC",borderRadius:"20px 20px 0 0",padding:"24px 20px 40px",width:"100%",maxHeight:"75vh",overflowY:"auto"}} onClick={e=>e.stopPropagation()}>
+            <div style={{display:"flex",alignItems:"center",gap:10,marginBottom:16}}>
+              <span style={{fontSize:32}}>{item.emoji}</span>
+              <div style={{flex:1}}>
+                <div style={{fontSize:20,fontWeight:"bold"}}>{item.name}</div>
+                <div style={{display:"flex",alignItems:"center",gap:6,marginTop:3}}>
+                  {item.heart&&<span style={{fontSize:12,color:"#C0392B"}}>❤️ Heart-healthy</span>}
+                  <span style={{display:"inline-flex",alignItems:"center",gap:4,fontSize:12,color:COASTS[coast]?.color}}>
+                    <span style={{display:"inline-block",width:8,height:8,borderRadius:"50%",background:COASTS[coast]?.color}}/>
+                    {COASTS[coast]?.label} Coast
+                  </span>
+                </div>
+              </div>
+              <button onClick={onClose} style={{background:"none",border:"none",fontSize:22,cursor:"pointer",color:"#888"}}>✕</button>
+            </div>
+            {[["What it is",entry.what],["How to use it",entry.use],["Where to find it",entry.find]].map(([label,text])=>(
+              <div key={label} style={{marginBottom:14}}>
+                <div style={{fontSize:11,letterSpacing:2,textTransform:"uppercase",color:"#8B6914",marginBottom:5}}>{label}</div>
+                <div style={{fontSize:14,lineHeight:1.6}}>{text}</div>
+              </div>
+            ))}
+          </div>
+        </div>
+      );
+    }
+
+    // ── COMPASS FILTER BAR ────────────────────────────────────────────────────
+    function CompassBar({selected, onSelect}) {
+      const options=[
+        {key:null, label:"All", emoji:"🌍"},
+        {key:"N",  label:"North", emoji:"🟦"},
+        {key:"E",  label:"East",  emoji:"🟩"},
+        {key:"S",  label:"South", emoji:"🟧"},
+        {key:"W",  label:"West",  emoji:"🟥"},
+      ];
+      return(
+        <div style={{padding:"12px 16px 0"}}>
+          <div style={{fontSize:11,letterSpacing:2,textTransform:"uppercase",color:"#8B6914",marginBottom:8}}>Region Filter</div>
+          <div style={{display:"flex",gap:6,flexWrap:"wrap",marginBottom:4}}>
+            {options.map(o=>(
+              <button key={o.key||"all"} onClick={()=>onSelect(o.key)}
+                style={{padding:"6px 10px",borderRadius:20,border:`1.5px solid ${selected===o.key?"#2C5F2E":"#D4B896"}`,background:selected===o.key?"#2C5F2E":"#FDF6EC",color:selected===o.key?"#fff":"#2C2416",fontSize:12,cursor:"pointer",display:"flex",alignItems:"center",gap:4}}>
+                {o.emoji} {o.label}
+              </button>
+            ))}
+          </div>
+          {selected&&(
+            <div style={{fontSize:12,color:COASTS[selected]?.color,fontStyle:"italic",marginBottom:4,paddingBottom:4}}>
+              {COASTS[selected]?.countries} · {COASTS[selected]?.flavor}
+            </div>
+          )}
+        </div>
+      );
+    }
+
+    function App() {
+      const [ingredients,setIngredients]=useState(()=>
+        Object.fromEntries(Object.entries(INITIAL_INGREDIENTS).map(([cat,items])=>
+          [cat,items.map(i=>({...i,favorite:false,disliked:false}))]
+        ))
+      );
+      const [breakfast,setBreakfast]=useState(()=>
+        Object.fromEntries(Object.entries(INITIAL_BREAKFAST).map(([cat,items])=>
+          [cat,items.map(i=>({...i,favorite:false,disliked:false}))]
+        ))
+      );
+      const [bowl,setBowl]               = useState(null);
+      const [bfast,setBfast]             = useState(null);
+      const [locks,setLocks]             = useState({});
+      const [savedBowls,setSavedBowls]   = useState([]);
+      const [savedBfasts,setSavedBfasts] = useState([]);
+      const [tip,setTip]                 = useState("");
+      const [bfastTip,setBfastTip]       = useState("");
+      const [loadingTip,setLoadingTip]   = useState(false);
+      const [loadingBfastTip,setLoadingBfastTip] = useState(false);
+      const [view,setView]               = useState("builder");
+      const [copied,setCopied]           = useState(false);
+      const [addingTo,setAddingTo]       = useState(null);
+      const [newIngName,setNewIngName]   = useState("");
+      const [badPairs,setBadPairs]       = useState([]);
+      const [pairStep,setPairStep]       = useState(null);
+      const [glossaryItem,setGlossaryItem] = useState(null);
+      const [coastTooltip,setCoastTooltip] = useState(null);
+      const [selectedCoast,setSelectedCoast] = useState(null);
+
+      const favSet=useCallback((cat,src)=>{
+        const pool=src==="bfast"?breakfast:ingredients;
+        if(!pool[cat]) return new Set();
+        return new Set(pool[cat].filter(i=>i.favorite).map(i=>i.id));
+      },[ingredients,breakfast]);
+
+      const randomize=useCallback(async()=>{
+        let newBowl={},attempts=0;
+        do{
+          BOWL_CATS.forEach(cat=>{
+            const pool=ingredients[cat].filter(i=>!i.disliked&&inCoast(i,selectedCoast));
+            if(locks[cat]) newBowl[cat]=locks[cat];
+            else newBowl[cat]=weightedPick(pool.length?pool:ingredients[cat].filter(i=>!i.disliked), favSet(cat,"bowl"), null);
+          });
+          const finPool=ingredients.finishers.filter(i=>!i.disliked&&inCoast(i,selectedCoast));
+          newBowl.finishers=weightedPickMultiple(finPool.length?finPool:ingredients.finishers.filter(i=>!i.disliked), favSet("finishers","bowl"), 2);
+          attempts++;
+        }while(isBadPair(newBowl,badPairs)&&attempts<20);
+        setBowl(newBowl);setTip("");setLoadingTip(true);
+        try{
+          const regionNote=selectedCoast?`This is a ${COASTS[selectedCoast].label} Coast (${COASTS[selectedCoast].countries}) bowl.`:"";
+          const finNames=(newBowl.finishers||[]).map(f=>f.name).join(" and ");
+          const prompt=`Mediterranean cooking expert. ${regionNote} Bowl: Protein:${newBowl.proteins?.name}, Grain:${newBowl.grains?.name}, Veggies:${newBowl.veggies?.name}, Sauce:${newBowl.sauces?.name}, Finishing:${finNames}. Give one specific 2-sentence cooking tip mentioning the finishing touches. No preamble.`;
+          const res=await fetch("https://api.anthropic.com/v1/messages",{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify({model:"claude-sonnet-4-6",max_tokens:1000,messages:[{role:"user",content:prompt}]})});
+          const data=await res.json();
+          setTip(data.content?.find(b=>b.type==="text")?.text||"");
+        }catch{setTip("Finish with a squeeze of fresh lemon juice and a drizzle of good olive oil.");}
+        setLoadingTip(false);
+      },[ingredients,locks,favSet,badPairs,selectedCoast]);
+
+      const randomizeBfast=useCallback(async()=>{
+        const newBfast={};
+        BFAST_CATS.forEach(cat=>{
+          const pool=breakfast[cat].filter(i=>!i.disliked);
+          newBfast[cat]=weightedPick(pool,favSet(cat,"bfast"),null);
+        });
+        const finPool=breakfast.bfinishers.filter(i=>!i.disliked);
+        newBfast.bfinishers=weightedPickMultiple(finPool,favSet("bfinishers","bfast"),2);
+        setBfast(newBfast);setBfastTip("");setLoadingBfastTip(true);
+        try{
+          const finNames=(newBfast.bfinishers||[]).map(f=>f.name).join(" and ");
+          const prompt=`Mediterranean cooking expert. Breakfast: Base:${newBfast.base?.name}, Fruit:${newBfast.fruit?.name}, Toppings:${newBfast.toppings?.name}, Bread:${newBfast.bread?.name}, Finishing:${finNames}. Give one specific 2-sentence tip mentioning the finishing touches. No preamble.`;
+          const res=await fetch("https://api.anthropic.com/v1/messages",{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify({model:"claude-sonnet-4-6",max_tokens:1000,messages:[{role:"user",content:prompt}]})});
+          const data=await res.json();
+          setBfastTip(data.content?.find(b=>b.type==="text")?.text||"");
+        }catch{setBfastTip("Drizzle honey over the yogurt and add a squeeze of fresh lemon for brightness.");}
+        setLoadingBfastTip(false);
+      },[breakfast,favSet]);
+
+      const toggleLock    =cat=>setLocks(l=>({...l,[cat]:l[cat]?null:bowl?.[cat]}));
+      const toggleFav=(cat,id,src)=>{
+        if(src==="bfast") setBreakfast(p=>({...p,[cat]:p[cat].map(i=>i.id===id?{...i,favorite:!i.favorite}:i)}));
+        else setIngredients(p=>({...p,[cat]:p[cat].map(i=>i.id===id?{...i,favorite:!i.favorite}:i)}));
+      };
+      const toggleDislike=(cat,id,src)=>{
+        if(src==="bfast") setBreakfast(p=>({...p,[cat]:p[cat].map(i=>i.id===id?{...i,disliked:!i.disliked}:i)}));
+        else setIngredients(p=>({...p,[cat]:p[cat].map(i=>i.id===id?{...i,disliked:!i.disliked}:i)}));
+      };
+      const saveBowl =()=>{ if(!bowl)  return; setSavedBowls( p=>[{id:Date.now(),bowl:{...bowl}, tip, coast:selectedCoast, savedAt:new Date().toLocaleDateString()},...p]); };
+      const saveBfast=()=>{ if(!bfast) return; setSavedBfasts(p=>[{id:Date.now(),bfast:{...bfast},tip:bfastTip,savedAt:new Date().toLocaleDateString()},...p]); };
+
+      const copyList=b=>{
+        const lines=[...BOWL_CATS.map(c=>b[c]).filter(Boolean).map(i=>`- ${i.name}`),...(b.finishers||[]).map(i=>`- ${i.name} (finishing touch)`)];
+        copyToClipboard(lines.join("\n")).then(()=>{setCopied(true);setTimeout(()=>setCopied(false),2000);});
+      };
+      const copyBfastList=b=>{
+        const lines=[...BFAST_CATS.map(c=>b[c]).filter(Boolean).map(i=>`- ${i.name}`),...(b.bfinishers||[]).map(i=>`- ${i.name} (finishing touch)`)];
+        copyToClipboard(lines.join("\n")).then(()=>{setCopied(true);setTimeout(()=>setCopied(false),2000);});
+      };
+      const addIngredient=(cat,src)=>{
+        const name=newIngName.trim();if(!name)return;
+        const ni={id:`c_${Date.now()}`,name,emoji:"✨",heart:false,favorite:false,disliked:false};
+        if(src==="bfast") setBreakfast(p=>({...p,[cat]:[...p[cat],ni]}));
+        else setIngredients(p=>({...p,[cat]:[...p[cat],ni]}));
+        setNewIngName("");setAddingTo(null);
+      };
+      const handlePairPick=(cat,item)=>{
+        if(!pairStep){setPairStep({cat,id:item.id,name:item.name,emoji:item.emoji});return;}
+        if(pairStep.id===item.id){setPairStep(null);return;}
+        const exists=badPairs.some(p=>(p.a.id===pairStep.id&&p.b.id===item.id)||(p.a.id===item.id&&p.b.id===pairStep.id));
+        if(!exists) setBadPairs(p=>[...p,{id:Date.now(),a:{...pairStep},b:{cat,id:item.id,name:item.name,emoji:item.emoji}}]);
+        setPairStep(null);
+      };
+
+      const S={
+        app:      {fontFamily:"Georgia,serif",background:"linear-gradient(135deg,#FDF6EC,#F5EDD8)",minHeight:"100vh",paddingBottom:60,color:"#2C2416"},
+        header:   {background:"#2C5F2E",color:"#F5EDD8",padding:"20px 24px 16px",textAlign:"center"},
+        title:    {margin:0,fontSize:26,fontWeight:"normal",letterSpacing:1},
+        subtitle: {margin:"4px 0 0",fontSize:13,opacity:0.75,fontStyle:"italic"},
+        nav:      {display:"flex",flexWrap:"wrap",borderBottom:"2px solid #C8A96E",background:"#F5EDD8"},
+        navBtn:   a=>({flex:"1 1 auto",padding:"10px 4px",border:"none",background:a?"#2C5F2E":"transparent",color:a?"#F5EDD8":"#2C2416",fontFamily:"Georgia,serif",fontSize:11,cursor:"pointer",fontWeight:a?"bold":"normal"}),
+        section:  {padding:"20px 16px 0"},
+        secTitle: c=>({fontSize:11,letterSpacing:2,textTransform:"uppercase",color:c||"#8B6914",marginBottom:10}),
+        grid:     {display:"grid",gridTemplateColumns:"repeat(2,1fr)",gap:8,marginBottom:4},
+        chip:     (sel,dis,hi)=>({display:"flex",alignItems:"center",gap:5,padding:"8px 10px",borderRadius:8,border:hi?"2px solid #E67E22":sel?"2px solid #2C5F2E":"1.5px solid #D4B896",background:dis?"#F5F5F5":hi?"#FFF3CD":sel?"#EBF5EB":"#FDF6EC",opacity:dis?0.4:1,fontSize:12,cursor:"pointer"}),
+        chipName: {flex:1,color:"#2C2416",fontSize:12},
+        iconBtn:  c=>({background:"none",border:"none",cursor:"pointer",fontSize:13,color:c,padding:"0 1px",lineHeight:1}),
+        infoBtn:  {background:"none",border:"none",cursor:"pointer",fontSize:12,color:"#8B6914",padding:"0 1px",lineHeight:1},
+        addBtn:   {fontSize:12,color:"#8B6914",background:"none",border:"1.5px dashed #C8A96E",borderRadius:8,padding:"6px 10px",cursor:"pointer",width:"100%",marginTop:4},
+        randBtn:  c=>({display:"block",width:"calc(100% - 32px)",margin:"16px 16px 0",padding:14,background:c||"#2C5F2E",color:"#F5EDD8",border:"none",borderRadius:12,fontSize:17,fontFamily:"Georgia,serif",cursor:"pointer"}),
+        card:     {margin:"16px 16px 0",background:"#fff",borderRadius:16,padding:18,boxShadow:"0 2px 12px rgba(44,36,22,.10)"},
+        cardSm:   {margin:"10px 16px 0",background:"#fff",borderRadius:12,padding:14,boxShadow:"0 1px 6px rgba(44,36,22,.08)"},
+        cardTitle:{fontSize:13,letterSpacing:2,textTransform:"uppercase",color:"#8B6914",marginBottom:14},
+        donutRow: {display:"flex",alignItems:"center",gap:14,marginBottom:14},
+        legend:   {flex:1},
+        legItem:  {display:"flex",alignItems:"center",gap:7,marginBottom:9},
+        dot:      c=>({width:11,height:11,borderRadius:"50%",background:c,flexShrink:0}),
+        ingName:  {fontWeight:"bold",fontSize:13},
+        ingSub:   {fontSize:11,color:"#8B7355"},
+        lockBtn:  l=>({marginLeft:"auto",background:l?"#FFF3CD":"none",border:l?"1.5px solid #C8A96E":"none",borderRadius:6,cursor:"pointer",fontSize:13,padding:"2px 5px"}),
+        finBox:   c=>({background:c+"11",borderLeft:`3px solid ${c}`,borderRadius:"0 8px 8px 0",padding:"9px 11px",fontSize:13,color:"#2C2416",marginBottom:10}),
+        tipBox:   {background:"#F0F7F0",borderLeft:"3px solid #2C5F2E",borderRadius:"0 8px 8px 0",padding:"9px 11px",fontSize:13,color:"#1E4620",fontStyle:"italic",marginTop:4},
+        actRow:   {display:"flex",gap:8,marginTop:12},
+        actBtn:   p=>({flex:1,padding:9,borderRadius:8,border:p?"none":"1.5px solid #C8A96E",background:p?"#C8A96E":"transparent",color:p?"#fff":"#2C2416",fontFamily:"Georgia,serif",fontSize:13,cursor:"pointer"}),
+        favDate:  {fontSize:11,color:"#8B7355",marginBottom:7},
+        favItems: {display:"flex",flexWrap:"wrap",gap:5,marginBottom:8},
+        favChip:  c=>({fontSize:11,padding:"3px 7px",borderRadius:20,background:c+"22",color:c,border:`1px solid ${c}44`}),
+        empty:    {textAlign:"center",padding:"40px 24px",color:"#8B7355",fontStyle:"italic"},
+        inpRow:   {display:"flex",gap:6,marginTop:6},
+        input:    {flex:1,padding:"6px 10px",borderRadius:8,border:"1.5px solid #C8A96E",fontFamily:"Georgia,serif",fontSize:13,background:"#FDF6EC"},
+        confBtn:  c=>({padding:"6px 12px",borderRadius:8,border:"none",background:c||"#2C5F2E",color:"#fff",cursor:"pointer",fontSize:13}),
+        pairRow:  {display:"flex",alignItems:"center",gap:10,padding:"9px 11px",background:"#fff",borderRadius:10,border:"1.5px solid #FADBD8",marginBottom:7},
+        pairLbl:  {flex:1,fontSize:12},
+        catBadge: c=>({fontSize:9,padding:"2px 5px",borderRadius:10,background:c+"22",color:c,border:`1px solid ${c}44`,marginLeft:3}),
+        bfastGrid:{display:"grid",gridTemplateColumns:"1fr",gap:9,marginBottom:7},
+        bfastRow: c=>({display:"flex",alignItems:"center",gap:10,padding:"11px 13px",background:"#fff",borderRadius:11,border:`2px solid ${c}44`,boxShadow:"0 1px 4px rgba(44,36,22,.06)"}),
+        bfastCat: c=>({fontSize:10,letterSpacing:1.5,textTransform:"uppercase",color:c,marginBottom:3}),
+        bfastName:{fontSize:15,fontWeight:"bold"},
+      };
+
+      const heartScore=bowl?[...BOWL_CATS.map(c=>bowl[c]),...(bowl.finishers||[])].filter(i=>i?.heart).length:0;
+      const bowlTotal =bowl?BOWL_CATS.filter(c=>bowl[c]).length+(bowl.finishers?.length||0):0;
+      const bfastHeartScore=bfast?[...BFAST_CATS.map(c=>bfast[c]),...(bfast.bfinishers||[])].filter(i=>i?.heart).length:0;
+      const bfastTotal=bfast?BFAST_CATS.filter(c=>bfast[c]).length+(bfast.bfinishers?.length||0):0;
+      const heartMsgs=["No heart-healthy picks","1 heart-healthy pick","Good — 2 heart-healthy picks","Strong — 3 heart-healthy picks","Great — 4 heart-healthy picks","Excellent — 5 heart-healthy picks","Full heart-healthy! 🎉"];
+
+      const Chip=({cat,item,src})=>(
+        <div style={S.chip(item.favorite,item.disliked,false)}>
+          <CoastDot id={item.id} onClick={c=>setCoastTooltip(getCoast(item.id))}/>
+          <span style={{fontSize:14}}>{item.emoji}</span>
+          <span style={S.chipName}>{item.name}{item.heart?" ❤️":""}</span>
+          {GLOSSARY[item.id]&&<button style={S.infoBtn} onClick={()=>setGlossaryItem(item)}>ℹ️</button>}
+          <button style={S.iconBtn(item.favorite?"#C8A96E":"#ccc")} onClick={()=>toggleFav(cat,item.id,src)}>⭐</button>
+          <button style={S.iconBtn(item.disliked?"#C0392B":"#ccc")} onClick={()=>toggleDislike(cat,item.id,src)}>👎</button>
+        </div>
+      );
+
+      const HeartBar=({score,total})=>(
+        <div style={{display:"flex",alignItems:"center",gap:8,background:"#FDF6EC",border:"1px solid #D4B896",borderRadius:8,padding:"7px 11px",marginBottom:10,fontSize:12}}>
+          <span style={{fontSize:14}}>{"❤️".repeat(score)}{"🤍".repeat(total-score)}</span>
+          <span style={{color:"#555"}}>{heartMsgs[Math.min(score,heartMsgs.length-1)]}</span>
+        </div>
+      );
+
+      const NAVS=[
+        {id:"builder",   label:"Bowl"},
+        {id:"breakfast", label:"Breakfast"},
+        {id:"saved",     label:`Saved${(savedBowls.length+savedBfasts.length)>0?` (${savedBowls.length+savedBfasts.length})`:""}`},
+        {id:"pantry",    label:"Pantry"},
+        {id:"pairs",     label:`Pairs${badPairs.length>0?` (${badPairs.length})`:""}`},
+      ];
+
+      return(
+        <div style={S.app}>
+          {glossaryItem&&<GlossaryModal item={glossaryItem} onClose={()=>setGlossaryItem(null)}/>}
+          {coastTooltip&&<CoastTooltip coast={coastTooltip} onClose={()=>setCoastTooltip(null)}/>}
+
+          <div style={S.header}>
+            <h1 style={S.title}>🫒 Mediterranean Table</h1>
+            <p style={S.subtitle}>Build beautiful bowls and breakfasts</p>
+          </div>
+
+          <div style={S.nav}>
+            {NAVS.map(n=>(
+              <button key={n.id} style={S.navBtn(view===n.id)} onClick={()=>{setView(n.id);setPairStep(null);}}>
+                {n.label}
+              </button>
+            ))}
+          </div>
+
+          {/* ── BOWL BUILDER ── */}
+          {view==="builder"&&(
+            <>
+              <CompassBar selected={selectedCoast} onSelect={setSelectedCoast}/>
+              <button style={S.randBtn(selectedCoast?COASTS[selectedCoast]?.color:null)} onClick={randomize}>
+                {selectedCoast?`${COASTS[selectedCoast].emoji} Randomize ${COASTS[selectedCoast].label} Bowl`:"🎲 Randomize My Bowl"}
+              </button>
+              {bowl&&(
+                <div style={S.card}>
+                  <div style={{display:"flex",alignItems:"center",gap:8,marginBottom:14}}>
+                    <div style={S.cardTitle}>Your Bowl</div>
+                    {bowl.coast&&<span style={{fontSize:11,padding:"2px 8px",borderRadius:10,background:COASTS[bowl.coast]?.color+"22",color:COASTS[bowl.coast]?.color,border:`1px solid ${COASTS[bowl.coast]?.color}44`}}>{COASTS[bowl.coast]?.label} Coast</span>}
+                  </div>
+                  <div style={S.donutRow}>
+                    <BowlDonut bowl={bowl}/>
+                    <div style={S.legend}>
+                      {BOWL_CATS.map(cat=>(
+                        <div key={cat} style={S.legItem}>
+                          <div style={S.dot(CATEGORY_META[cat].color)}/>
+                          <div style={{flex:1}}>
+                            <div style={S.ingSub}>{CATEGORY_META[cat].label} · {CATEGORY_META[cat].portion}%</div>
+                            <div style={S.ingName}>
+                              {bowl[cat]?.emoji} {bowl[cat]?.name}
+                              {bowl[cat]?.heart&&<span style={{marginLeft:3,fontSize:11}}>❤️</span>}
+                              {GLOSSARY[bowl[cat]?.id]&&<button style={{...S.infoBtn,marginLeft:3}} onClick={()=>setGlossaryItem(bowl[cat])}>ℹ️</button>}
+                            </div>
+                          </div>
+                          <button style={S.lockBtn(locks[cat])} onClick={()=>toggleLock(cat)}>{locks[cat]?"🔒":"🔓"}</button>
+                        </div>
+                      ))}
+                    </div>
+                  </div>
+                  {bowl.finishers?.length>0&&(
+                    <div style={S.finBox("#8E44AD")}>
+                      <span style={{fontWeight:"bold",fontSize:11,letterSpacing:1,textTransform:"uppercase"}}>✨ Finishing Touches</span>
+                      <div style={{marginTop:5}}>
+                        {bowl.finishers.map(f=>(
+                          <span key={f.id} style={{marginRight:10,fontSize:13}}>
+                            {f.emoji} {f.name}{f.heart?" ❤️":""}
+                            {GLOSSARY[f.id]&&<button style={{...S.infoBtn,marginLeft:3}} onClick={()=>setGlossaryItem(f)}>ℹ️</button>}
+                          </span>
+                        ))}
+                      </div>
+                    </div>
+                  )}
+                  <HeartBar score={heartScore} total={bowlTotal}/>
+                  {loadingTip?<div style={S.tipBox}>✨ Generating tip…</div>:tip&&<div style={S.tipBox}>💡 {tip}</div>}
+                  <div style={S.actRow}>
+                    <button style={S.actBtn(false)} onClick={()=>copyList(bowl)}>{copied?"✓ Copied!":"📋 Shopping List"}</button>
+                    <button style={S.actBtn(true)} onClick={saveBowl}>❤️ Save Bowl</button>
+                  </div>
+                </div>
+              )}
+              {!bowl&&<div style={S.empty}><div style={{fontSize:48,marginBottom:12}}>🫒</div><div>Select a region and hit Randomize</div></div>}
+            </>
+          )}
+
+          {/* ── BREAKFAST ── */}
+          {view==="breakfast"&&(
+            <>
+              <button style={{...S.randBtn("#C8872E")(),marginTop:24}} onClick={randomizeBfast}>🌅 Randomize My Breakfast</button>
+              {bfast&&(
+                <div style={S.card}>
+                  <div style={S.cardTitle}>Your Breakfast</div>
+                  <div style={S.bfastGrid}>
+                    {BFAST_CATS.map(cat=>(
+                      <div key={cat} style={S.bfastRow(BREAKFAST_META[cat].color)}>
+                        <div style={S.dot(BREAKFAST_META[cat].color)}/>
+                        <div style={{flex:1}}>
+                          <div style={S.bfastCat(BREAKFAST_META[cat].color)}>{BREAKFAST_META[cat].label}</div>
+                          <div style={S.bfastName}>
+                            {bfast[cat]?.emoji} {bfast[cat]?.name}
+                            {bfast[cat]?.heart&&<span style={{marginLeft:3,fontSize:11}}>❤️</span>}
+                            {GLOSSARY[bfast[cat]?.id]&&<button style={{...S.infoBtn,marginLeft:3}} onClick={()=>setGlossaryItem(bfast[cat])}>ℹ️</button>}
+                          </div>
+                        </div>
+                      </div>
+                    ))}
+                  </div>
+                  {bfast.bfinishers?.length>0&&(
+                    <div style={S.finBox("#8E44AD")}>
+                      <span style={{fontWeight:"bold",fontSize:11,letterSpacing:1,textTransform:"uppercase"}}>✨ Finishing Touches</span>
+                      <div style={{marginTop:5}}>
+                        {bfast.bfinishers.map(f=>(
+                          <span key={f.id} style={{marginRight:10,fontSize:13}}>
+                            {f.emoji} {f.name}{f.heart?" ❤️":""}
+                            {GLOSSARY[f.id]&&<button style={{...S.infoBtn,marginLeft:3}} onClick={()=>setGlossaryItem(f)}>ℹ️</button>}
+                          </span>
+                        ))}
+                      </div>
+                    </div>
+                  )}
+                  <HeartBar score={bfastHeartScore} total={bfastTotal}/>
+                  {loadingBfastTip?<div style={S.tipBox}>✨ Generating tip…</div>:bfastTip&&<div style={S.tipBox}>💡 {bfastTip}</div>}
+                  <div style={S.actRow}>
+                    <button style={S.actBtn(false)} onClick={()=>copyBfastList(bfast)}>{copied?"✓ Copied!":"📋 Shopping List"}</button>
+                    <button style={S.actBtn(true)} onClick={saveBfast}>❤️ Save Breakfast</button>
+                  </div>
+                </div>
+              )}
+              {!bfast&&<div style={S.empty}><div style={{fontSize:48,marginBottom:12}}>🌅</div><div>Hit Randomize to build your first breakfast</div></div>}
+            </>
+          )}
+
+          {/* ── SAVED ── */}
+          {view==="saved"&&(
+            <div style={S.section}>
+              {savedBowls.length===0&&savedBfasts.length===0&&<div style={S.empty}>No saved meals yet</div>}
+              {savedBowls.length>0&&(
+                <>
+                  <div style={S.secTitle()}>🥣 Saved Bowls</div>
+                  {savedBowls.map(f=>(
+                    <div key={f.id} style={{...S.cardSm,marginTop:8}}>
+                      <div style={{display:"flex",alignItems:"center",gap:6,marginBottom:6}}>
+                        <div style={S.favDate}>{f.savedAt}</div>
+                        {f.coast&&<span style={{fontSize:10,padding:"1px 6px",borderRadius:10,background:COASTS[f.coast]?.color+"22",color:COASTS[f.coast]?.color}}>{COASTS[f.coast]?.label}</span>}
+                      </div>
+                      <div style={S.favItems}>
+                        {BOWL_CATS.map(cat=>f.bowl[cat]&&<span key={cat} style={S.favChip(CATEGORY_META[cat].color)}>{f.bowl[cat].emoji} {f.bowl[cat].name}{f.bowl[cat].heart?" ❤️":""}</span>)}
+                        {(f.bowl.finishers||[]).map(fn=><span key={fn.id} style={S.favChip("#8E44AD")}>✨ {fn.name}</span>)}
+                      </div>
+                      {f.tip&&<div style={{...S.tipBox,marginTop:0,marginBottom:8,fontSize:12}}>💡 {f.tip}</div>}
+                      <div style={S.actRow}>
+                        <button style={S.actBtn(false)} onClick={()=>copyList(f.bowl)}>📋 List</button>
+                        <button style={S.actBtn(false)} onClick={()=>setSavedBowls(p=>p.filter(x=>x.id!==f.id))}>🗑</button>
+                      </div>
+                    </div>
+                  ))}
+                </>
+              )}
+              {savedBfasts.length>0&&(
+                <>
+                  <div style={{...S.secTitle(),marginTop:savedBowls.length>0?20:0}}>🌅 Saved Breakfasts</div>
+                  {savedBfasts.map(f=>(
+                    <div key={f.id} style={{...S.cardSm,marginTop:8}}>
+                      <div style={S.favDate}>{f.savedAt}</div>
+                      <div style={S.favItems}>
+                        {BFAST_CATS.map(cat=>f.bfast[cat]&&<span key={cat} style={S.favChip(BREAKFAST_META[cat].color)}>{f.bfast[cat].emoji} {f.bfast[cat].name}{f.bfast[cat].heart?" ❤️":""}</span>)}
+                        {(f.bfast.bfinishers||[]).map(fn=><span key={fn.id} style={S.favChip("#8E44AD")}>✨ {fn.name}</span>)}
+                      </div>
+                      {f.tip&&<div style={{...S.tipBox,marginTop:0,marginBottom:8,fontSize:12}}>💡 {f.tip}</div>}
+                      <div style={S.actRow}>
+                        <button style={S.actBtn(false)} onClick={()=>copyBfastList(f.bfast)}>📋 List</button>
+                        <button style={S.actBtn(false)} onClick={()=>setSavedBfasts(p=>p.filter(x=>x.id!==f.id))}>🗑</button>
+                      </div>
+                    </div>
+                  ))}
+                </>
+              )}
+            </div>
+          )}
+
+          {/* ── PANTRY ── */}
+          {view==="pantry"&&(
+            <div style={S.section}>
+              <p style={{fontSize:12,color:"#8B7355",marginTop:0,fontStyle:"italic",marginBottom:4}}>Tap colored dot for coast info | ℹ️ glossary | ⭐ favorite | ❤️ heart | 👎 exclude</p>
+              <div style={{display:"flex",gap:6,flexWrap:"wrap",marginBottom:16}}>
+                {Object.entries(COASTS).map(([k,v])=>(
+                  <span key={k} style={{display:"inline-flex",alignItems:"center",gap:4,fontSize:11,color:v.color}}>
+                    <span style={{display:"inline-block",width:8,height:8,borderRadius:"50%",background:v.color}}/>
+                    {v.label}
+                  </span>
+                ))}
+              </div>
+              <div style={{fontSize:13,fontWeight:"bold",color:"#2C5F2E",marginBottom:10}}>🥣 Bowl Ingredients</div>
+              {Object.entries(ingredients).map(([cat,items])=>(
+                <div key={cat} style={{marginBottom:18}}>
+                  <div style={S.secTitle(cat==="finishers"?"#8E44AD":null)}>{CATEGORY_META[cat].label}{cat==="finishers"?" ✨":""}</div>
+                  <div style={S.grid}>{items.map(item=><Chip key={item.id} cat={cat} item={item} src="bowl"/>)}</div>
+                  {addingTo===cat
+                    ?<div style={S.inpRow}>
+                        <input style={S.input} placeholder="Add ingredient..." value={newIngName} onChange={e=>setNewIngName(e.target.value)} onKeyDown={e=>e.key==="Enter"&&addIngredient(cat,"bowl")} autoFocus/>
+                        <button style={S.confBtn()} onClick={()=>addIngredient(cat,"bowl")}>Add</button>
+                        <button style={S.confBtn("#999")} onClick={()=>{setAddingTo(null);setNewIngName("");}}>X</button>
+                      </div>
+                    :<button style={S.addBtn} onClick={()=>setAddingTo(cat)}>+ Add</button>
+                  }
+                </div>
+              ))}
+              <div style={{fontSize:13,fontWeight:"bold",color:"#C8872E",margin:"8px 0 10px"}}>🌅 Breakfast Ingredients</div>
+              {Object.entries(breakfast).map(([cat,items])=>(
+                <div key={cat} style={{marginBottom:18}}>
+                  <div style={S.secTitle(cat==="bfinishers"?"#8E44AD":BREAKFAST_META[cat]?.color)}>{BREAKFAST_META[cat]?.label||cat}{cat==="bfinishers"?" ✨":""}</div>
+                  <div style={S.grid}>{items.map(item=><Chip key={item.id} cat={cat} item={item} src="bfast"/>)}</div>
+                  {addingTo===`b_${cat}`
+                    ?<div style={S.inpRow}>
+                        <input style={S.input} placeholder="Add ingredient..." value={newIngName} onChange={e=>setNewIngName(e.target.value)} onKeyDown={e=>e.key==="Enter"&&addIngredient(cat,"bfast")} autoFocus/>
+                        <button style={S.confBtn()} onClick={()=>addIngredient(cat,"bfast")}>Add</button>
+                        <button style={S.confBtn("#999")} onClick={()=>{setAddingTo(null);setNewIngName("");}}>X</button>
+                      </div>
+                    :<button style={S.addBtn} onClick={()=>setAddingTo(`b_${cat}`)}>+ Add</button>
+                  }
+                </div>
+              ))}
+            </div>
+          )}
+
+          {/* ── PAIRS ── */}
+          {view==="pairs"&&(
+            <div style={S.section}>
+              <p style={{fontSize:13,color:"#2C2416",marginBottom:4}}>Mark combinations the randomizer should avoid.</p>
+              <p style={{fontSize:12,color:"#8B7355",marginBottom:14,fontStyle:"italic"}}>
+                {pairStep?`1st: ${pairStep.emoji} ${pairStep.name} — now tap a second ingredient`:"Tap any ingredient to start a pair"}
+              </p>
+              {Object.entries(ingredients).map(([cat,items])=>(
+                <div key={cat} style={{marginBottom:14}}>
+                  <div style={S.secTitle()}>{CATEGORY_META[cat].label}</div>
+                  <div style={S.grid}>
+                    {items.map(item=>{
+                      const isFirst=pairStep?.id===item.id;
+                      const isInPair=badPairs.some(p=>p.a.id===item.id||p.b.id===item.id);
+                      return(<div key={item.id} style={S.chip(isFirst,false,isInPair&&!isFirst)} onClick={()=>handlePairPick(cat,item)}>
+                        <span style={{fontSize:14}}>{item.emoji}</span>
+                        <span style={S.chipName}>{item.name}</span>
+                        {isFirst&&<span>👆</span>}{isInPair&&!isFirst&&<span>🚫</span>}
+                      </div>);
+                    })}
+                  </div>
+                </div>
+              ))}
+              {badPairs.length>0&&(
+                <>
+                  <div style={{...S.secTitle(),marginTop:6}}>Blocked ({badPairs.length})</div>
+                  {badPairs.map(p=>(
+                    <div key={p.id} style={S.pairRow}>
+                      <span style={S.pairLbl}>
+                        {p.a.emoji} {p.a.name}<span style={S.catBadge(CATEGORY_META[p.a.cat]?.color||"#888")}>{CATEGORY_META[p.a.cat]?.label||p.a.cat}</span>
+                        <span style={{margin:"0 5px",color:"#C0392B"}}>✕</span>
+                        {p.b.emoji} {p.b.name}<span style={S.catBadge(CATEGORY_META[p.b.cat]?.color||"#888")}>{CATEGORY_META[p.b.cat]?.label||p.b.cat}</span>
+                      </span>
+                      <button style={S.iconBtn("#C0392B")} onClick={()=>setBadPairs(p2=>p2.filter(x=>x.id!==p.id))}>🗑</button>
+                    </div>
+                  ))}
+                </>
+              )}
+              {badPairs.length===0&&!pairStep&&<div style={{...S.empty,paddingTop:16}}>No bad pairs set yet</div>}
+            </div>
+          )}
+        </div>
+      );
+    }
+
+    ReactDOM.createRoot(document.getElementById("root")).render(<App/>);
+  </script>
+</body>
+</html>
