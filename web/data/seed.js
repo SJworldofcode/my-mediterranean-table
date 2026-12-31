@@ -427,7 +427,7 @@ export const SEED = {
    {
     "id": "v4",
     "name": "Kalamata Olives",
-    "emoji": "🫒",
+    "emoji": "🥗",
     "category": "veggies",
     "coast": "N",
     "defaultGrams": 30,
@@ -714,7 +714,7 @@ export const SEED = {
    {
     "id": "s6",
     "name": "Olive Oil and Zaatar",
-    "emoji": "🫒",
+    "emoji": "🌿",
     "category": "sauces",
     "coast": "E",
     "defaultGrams": 20,
@@ -868,7 +868,7 @@ export const SEED = {
    {
     "id": "f4",
     "name": "Good Olive Oil",
-    "emoji": "🫒",
+    "emoji": "🥫",
     "category": "finishers",
     "coast": "G",
     "defaultGrams": 10,
@@ -1389,7 +1389,7 @@ export const SEED = {
    {
     "id": "t7",
     "name": "Olive Oil and Zaatar",
-    "emoji": "🫒",
+    "emoji": "🌿",
     "category": "toppings",
     "coast": "E",
     "defaultGrams": 15,

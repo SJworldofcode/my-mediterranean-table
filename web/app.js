@@ -284,7 +284,7 @@ function render() {
   const toBuy = buyLines(S.week, { unit: S.settings.unit }).filter(l => !S.checked.has(l.id)).length;
   document.getElementById("app").innerHTML = `
     <header class="top">
-      <div><h1>🫒 Mediterranean Table</h1><div class="sub">this week</div></div>
+      <div><h1>🌿 Mediterranean Table</h1><div class="sub">this week</div></div>
       <div style="display:flex;gap:8px;align-items:center">
         ${S.toast ? `<span class="toast">${esc(S.toast)}</span>` : ""}
         <button class="chip" data-act="openSheet" data-sheet="pantry">🥫 Pantry</button>
